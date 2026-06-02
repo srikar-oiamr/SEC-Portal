@@ -315,7 +315,10 @@ def style_excel_file(excel_path):
     wb = openpyxl.load_workbook(excel_path)
     
     # Visual Design System
-    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid") # Dark steel blue
+    banner_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid") # Dark steel blue banner
+    banner_font = Font(name="Segoe UI", size=14, bold=True, color="FFFFFF")
+    
+    header_fill = PatternFill(start_color="2F5597", end_color="2F5597", fill_type="solid") # Steel blue for table headers
     header_font = Font(name="Segoe UI", size=11, bold=True, color="FFFFFF")
     
     zebra_fill = PatternFill(start_color="F2F6F9", end_color="F2F6F9", fill_type="solid")
@@ -335,21 +338,39 @@ def style_excel_file(excel_path):
         # Force grid lines to be visible in Excel
         ws.views.sheetView[0].showGridLines = True
         
+        # 1. Extract headers from row 1 before inserting the banner
         headers = [cell.value for cell in ws[1]]
+        num_cols = ws.max_column
         
-        # Style Header Row
-        ws.row_dimensions[1].height = 26
-        for cell in ws[1]:
+        # 2. Insert new row at row 1
+        ws.insert_rows(1, 1)
+        
+        # 3. Merge and style title banner in Row 1
+        ws.row_dimensions[1].height = 35
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=num_cols)
+        for col_idx in range(1, num_cols + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = banner_fill
+            
+        top_cell = ws.cell(row=1, column=1)
+        top_cell.value = ws.title
+        top_cell.font = banner_font
+        top_cell.alignment = Alignment(horizontal="center", vertical="center")
+        
+        # 4. Style Header Row (now Row 2)
+        ws.row_dimensions[2].height = 26
+        for cell in ws[2]:
             cell.fill = header_fill
             cell.font = header_font
             cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             cell.border = thin_border
             
-        # Style Data Rows
+        # 5. Style Data Rows (now Row 3 onwards)
         num_rows = ws.max_row
-        for row_idx in range(2, num_rows + 1):
+        for row_idx in range(3, num_rows + 1):
             ws.row_dimensions[row_idx].height = 20
-            is_zebra = (row_idx % 2 == 0)
+            # Zebra pattern starting at row 3 (data rows)
+            is_zebra = (row_idx % 2 == 1)
             row_fill = zebra_fill if is_zebra else white_fill
             
             for col_idx, cell in enumerate(ws[row_idx], 1):
@@ -382,11 +403,12 @@ def style_excel_file(excel_path):
                 else:
                     cell.alignment = Alignment(horizontal="left", vertical="center")
                     
-        # Auto-adjust column widths
+        # 6. Auto-adjust column widths (skipping banner row)
         for col in ws.columns:
             max_len = 0
             col_letter = get_column_letter(col[0].column)
-            for cell in col:
+            # Skip the newly inserted row 1 (banner row)
+            for cell in list(col)[1:]:
                 val_str = ""
                 if cell.value is not None:
                     header_name = headers[cell.column - 1] if cell.column - 1 < len(headers) else ""
@@ -407,6 +429,7 @@ def style_excel_file(excel_path):
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
             
     wb.save(excel_path)
+
 
 def generate_ticker_excel(ticker, data, output_path, target_year=None):
     """
