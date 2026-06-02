@@ -392,7 +392,7 @@ def style_excel_file(excel_path):
                     cell.alignment = Alignment(horizontal="right", vertical="center")
                     if val is not None and isinstance(val, (int, float)):
                         cell.number_format = '0.0"%"'
-                elif "revenue" in header_lower or "income" in header_lower or "profit" in header_lower or "cash" in header_lower:
+                elif ("revenue" in header_lower or "income" in header_lower or "profit" in header_lower or "cash" in header_lower) and "breakdown" not in header_lower:
                     cell.alignment = Alignment(horizontal="right", vertical="center")
                     if val is not None and isinstance(val, (int, float)):
                         cell.number_format = '$#,##0'
@@ -435,30 +435,6 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     """
     Generates a dedicated Excel file for a single ticker with years from 2001 to 2026 (or filtered by target_year).
     """
-    rows = []
-    # data["years"] is in descending order, we sort it chronologically for Excel time-series
-    for yr in sorted(data["years"]):
-        if target_year and int(yr) > int(target_year):
-            continue
-        m = data["metrics"][yr]
-        emp_count = m.get("employees")
-        if emp_count is None or emp_count == "N/A":
-            emp_count = data.get("employees", "N/A")
-            
-        rows.append({
-            "Ticker": ticker,
-            "Company Name": data.get("company_name", ""),
-            "Sector": data.get("sector", ""),
-            "Industry": data.get("industry", ""),
-            "Employees": emp_count,
-            "Revenue": m["revenue"],
-            "Net Income": m["net_profit"],
-            "Gross Margin": m["gross_margin"],
-            "Cash on Hand": m["cash"],
-            "Year": int(yr)
-        })
-    df = pd.DataFrame(rows)
-    
     # Retrieve qualitative metadata dynamically
     import metadata
     qual_meta = metadata.get_metadata(
@@ -470,6 +446,48 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     )
     regions = qual_meta.get("regions", [])
     segments = qual_meta.get("segments", [])
+    
+    rows = []
+    # data["years"] is in descending order, we sort it chronologically for Excel time-series
+    for yr in sorted(data["years"]):
+        if target_year and int(yr) > int(target_year):
+            continue
+        m = data["metrics"][yr]
+        emp_count = m.get("employees")
+        if emp_count is None or emp_count == "N/A":
+            emp_count = data.get("employees", "N/A")
+            
+        total_rev = m["revenue"]
+        
+        # Format segment breakdown string
+        if total_rev not in ["N/A", None]:
+            seg_strs = [f"{s['name']}: ${total_rev * s['percentage'] / 100:,.0f} ({s['percentage']}%)" for s in segments]
+        else:
+            seg_strs = [f"{s['name']}: {s['percentage']}%" for s in segments]
+        segment_breakdown_str = " | ".join(seg_strs) if seg_strs else "N/A"
+        
+        # Format regional breakdown string
+        if total_rev not in ["N/A", None]:
+            reg_strs = [f"{r['name']}: ${total_rev * r['percentage'] / 100:,.0f} ({r['percentage']}%)" for r in regions]
+        else:
+            reg_strs = [f"{r['name']}: {r['percentage']}%" for r in regions]
+        regional_breakdown_str = " | ".join(reg_strs) if reg_strs else "N/A"
+        
+        rows.append({
+            "Ticker": ticker,
+            "Company Name": data.get("company_name", ""),
+            "Sector": data.get("sector", ""),
+            "Industry": data.get("industry", ""),
+            "Employees": emp_count,
+            "Revenue": total_rev,
+            "Net Income": m["net_profit"],
+            "Gross Margin": m["gross_margin"],
+            "Cash on Hand": m["cash"],
+            "Year": int(yr),
+            "Revenue Breakdown by Segment": segment_breakdown_str,
+            "Sales by Region": regional_breakdown_str
+        })
+    df = pd.DataFrame(rows)
     
     # Regional breakdown sheet (chronological for every year)
     regions_rows = []
