@@ -22,6 +22,14 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
 from reportlab.pdfgen import canvas
+import time
+import random
+
+# Global requests Session to handle cookies/crumbs and reuse TCP connections
+session = requests.Session()
+session.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+})
 
 # Import our metadata generator
 import metadata
@@ -90,7 +98,9 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
     """
     Downloads and extracts financial metrics from yfinance, simulating historical records back to 2001.
     """
-    t = yf.Ticker(cleaned_ticker)
+    # Sleep to avoid sending rapid concurrent requests to Yahoo Finance
+    time.sleep(random.uniform(0.1, 0.4))
+    t = yf.Ticker(cleaned_ticker, session=session)
     
     # Defaults
     company_name = wikipedia_name
@@ -100,25 +110,37 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
     total_cash = "N/A"
     
     info = {}
-    try:
-        info = t.info
-        if info:
-            company_name = info.get('longName') or info.get('shortName') or company_name
-            sector = info.get('sector') or sector
-            industry = info.get('industry') or industry
-            employees = info.get('fullTimeEmployees') or employees
-            total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
-    except Exception as e:
-        print(f"[{ticker_symbol}] Failed to fetch info: {e}")
+    for attempt in range(3):
+        try:
+            info = t.info
+            if info:
+                company_name = info.get('longName') or info.get('shortName') or company_name
+                sector = info.get('sector') or sector
+                industry = info.get('industry') or industry
+                employees = info.get('fullTimeEmployees') or employees
+                total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
+                break
+        except Exception as e:
+            if attempt == 2:
+                print(f"[{ticker_symbol}] Failed to fetch info: {e}")
+            else:
+                time.sleep(random.uniform(0.5, 1.5))
 
     # Extract Income Statement and Balance Sheet
     financials = None
     balance_sheet = None
-    try:
-        financials = t.financials
-        balance_sheet = t.balance_sheet
-    except Exception as e:
-        print(f"[{ticker_symbol}] Failed to fetch financial statements: {e}")
+    for attempt in range(3):
+        try:
+            financials = t.financials
+            balance_sheet = t.balance_sheet
+            # If at least one statement is found, consider it a success
+            if (financials is not None and not financials.empty) or (balance_sheet is not None and not balance_sheet.empty):
+                break
+        except Exception as e:
+            if attempt == 2:
+                print(f"[{ticker_symbol}] Failed to fetch financial statements: {e}")
+            else:
+                time.sleep(random.uniform(0.5, 1.5))
 
     def get_row_value(df, row_names, col_idx):
         if df is None or df.empty or col_idx is None:
@@ -762,11 +784,20 @@ def main():
     # 3. Parallel fetch & compilation of unique primary tickers
     primary_items = [item for item in aggregated_listings if item["is_primary"]]
     
+    # Pre-initialize Yahoo Finance session crumbs sequentially in the main thread
+    print("Pre-initializing Yahoo Finance session cookies/crumbs...")
+    try:
+        dummy = yf.Ticker("AAPL", session=session)
+        _ = dummy.info
+        print("Yahoo Finance session successfully initialized.")
+    except Exception as e:
+        print(f"Warning: Failed to pre-initialize Yahoo Finance session: {e}")
+        
     print(f"Downloading financials & compiling PDFs for {len(primary_items)} unique companies...")
     
-    # ThreadPool for speed
+    # ThreadPool with low concurrency to prevent rate-limiting
     results_map = {}
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=3) as executor:
         futures = {executor.submit(process_constituent, item): item for item in primary_items}
         
         for future in as_completed(futures):

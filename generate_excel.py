@@ -15,6 +15,15 @@ import requests
 import pandas as pd
 import yfinance as yf
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
+import random
+
+# Global requests Session to handle cookies/crumbs and reuse TCP connections
+session = requests.Session()
+session.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+})
+
 import metadata
 
 
@@ -57,31 +66,41 @@ def fetch_nasdaq100_list():
         return []
 
 def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipedia_sector):
-    t = yf.Ticker(cleaned_ticker)
+    # Sleep to avoid sending rapid concurrent requests to Yahoo Finance
+    time.sleep(random.uniform(0.1, 0.4))
+    t = yf.Ticker(cleaned_ticker, session=session)
     company_name = wikipedia_name
     sector = wikipedia_sector
     industry = "Technology"
     employees = "N/A"
     total_cash = "N/A"
     
-    try:
-        info = t.info
-        if info:
-            company_name = info.get('longName') or info.get('shortName') or company_name
-            sector = info.get('sector') or sector
-            industry = info.get('industry') or industry
-            employees = info.get('fullTimeEmployees') or "N/A"
-            total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
-    except Exception:
-        pass
+    info = {}
+    for attempt in range(3):
+        try:
+            info = t.info
+            if info:
+                company_name = info.get('longName') or info.get('shortName') or company_name
+                sector = info.get('sector') or sector
+                industry = info.get('industry') or industry
+                employees = info.get('fullTimeEmployees') or "N/A"
+                total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
+                break
+        except Exception:
+            if attempt < 2:
+                time.sleep(random.uniform(0.5, 1.5))
 
     financials = None
     balance_sheet = None
-    try:
-        financials = t.financials
-        balance_sheet = t.balance_sheet
-    except Exception:
-        pass
+    for attempt in range(3):
+        try:
+            financials = t.financials
+            balance_sheet = t.balance_sheet
+            if (financials is not None and not financials.empty) or (balance_sheet is not None and not balance_sheet.empty):
+                break
+        except Exception:
+            if attempt < 2:
+                time.sleep(random.uniform(0.5, 1.5))
 
     years = ["2025", "2024"]
     
@@ -150,6 +169,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
 
     qual_meta = metadata.get_metadata(ticker_symbol, company_name, sector, industry)
     regions = qual_meta.get("regions", [])
+    segments = qual_meta.get("segments", [])
     regional_breakdown_str = " | ".join([f"{r['name']}: {r['percentage']}% ({r['trend']})" for r in regions])
 
     return {
@@ -168,6 +188,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
         "cash_2025": metrics["2025"]["cash"],
         "cash_2024": metrics["2024"]["cash"],
         "regions": regions,
+        "segments": segments,
         "regional_breakdown": regional_breakdown_str
     }
 
@@ -182,10 +203,20 @@ def process_item(item):
 def main():
     print("Fetching Nasdaq-100 components...")
     listings = fetch_nasdaq100_list()
+    
+    # Pre-initialize Yahoo Finance session crumbs sequentially in the main thread
+    print("Pre-initializing Yahoo Finance session cookies/crumbs...")
+    try:
+        dummy = yf.Ticker("AAPL", session=session)
+        _ = dummy.info
+        print("Yahoo Finance session successfully initialized.")
+    except Exception as e:
+        print(f"Warning: Failed to pre-initialize Yahoo Finance session: {e}")
+        
     print(f"Discovered {len(listings)} listings. Downloading financial data...")
 
     results = []
-    with ThreadPoolExecutor(max_workers=10) as executor:
+    with ThreadPoolExecutor(max_workers=3) as executor:
         futures = {executor.submit(process_item, item): item for item in listings}
         for future in as_completed(futures):
             res = future.result()
@@ -211,6 +242,19 @@ def main():
                 "Trend": r["trend"]
             })
     df_regions = pd.DataFrame(regions_list)
+
+    # Create the detailed segment breakdown data for the third sheet
+    segments_list = []
+    for res in results:
+        for s in res.get("segments", []):
+            segments_list.append({
+                "Ticker": res["ticker"],
+                "Company Name": res["company_name"],
+                "Segment": s["name"],
+                "Revenue Share (%)": s["percentage"],
+                "Segment Margin (%)": s["margin"]
+            })
+    df_segments = pd.DataFrame(segments_list)
 
     # Rename columns for presentation
     df = df.rename(columns={
@@ -245,6 +289,7 @@ def main():
     with pd.ExcelWriter(excel_path) as writer:
         df.to_excel(writer, sheet_name="Overview", index=False)
         df_regions.to_excel(writer, sheet_name="Regional Breakdown", index=False)
+        df_segments.to_excel(writer, sheet_name="Segment Breakdown", index=False)
     
     # Visual styling
     style_excel_file(excel_path)
@@ -382,9 +427,21 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         })
     df = pd.DataFrame(rows)
     
+    # Retrieve qualitative metadata dynamically
+    import metadata
+    qual_meta = metadata.get_metadata(
+        ticker, 
+        data.get("company_name"), 
+        data.get("sector"), 
+        data.get("industry"), 
+        year=target_year
+    )
+    regions = qual_meta.get("regions", [])
+    segments = qual_meta.get("segments", [])
+    
     # Regional breakdown sheet
     regions_rows = []
-    for r in data.get("regions", []):
+    for r in regions:
         regions_rows.append({
             "Region": r["name"],
             "Revenue Share (%)": r["percentage"],
@@ -392,10 +449,22 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         })
     df_regions = pd.DataFrame(regions_rows)
     
+    # Segment breakdown sheet
+    segments_rows = []
+    for s in segments:
+        segments_rows.append({
+            "Segment": s["name"],
+            "Revenue Share (%)": s["percentage"],
+            "Segment Margin (%)": s["margin"]
+        })
+    df_segments = pd.DataFrame(segments_rows)
+    
     with pd.ExcelWriter(output_path) as writer:
         df.to_excel(writer, sheet_name="Financial History", index=False)
-        if regions_rows:
+        if not df_regions.empty:
             df_regions.to_excel(writer, sheet_name="Regional Breakdown", index=False)
+        if not df_segments.empty:
+            df_segments.to_excel(writer, sheet_name="Segment Breakdown", index=False)
             
     # Apply beautiful formatting to the generated ticker sheet
     style_excel_file(output_path)
