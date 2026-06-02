@@ -11,6 +11,7 @@ ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH
 
 WORKDIR $HOME/app
+ENV PORT=7860
 
 # Copy requirements and install dependencies
 COPY --chown=user requirements.txt .
