@@ -800,9 +800,9 @@ def main():
         
     print(f"Downloading financials & compiling PDFs for {len(primary_items)} unique companies...")
     
-    # ThreadPool with low concurrency to prevent rate-limiting
+    # ThreadPool for speed (now safe due to pre-initialized cookie cache)
     results_map = {}
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=8) as executor:
         futures = {executor.submit(process_constituent, item): item for item in primary_items}
         
         for future in as_completed(futures):

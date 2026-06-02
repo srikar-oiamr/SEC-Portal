@@ -221,7 +221,7 @@ def main():
     print(f"Discovered {len(listings)} listings. Downloading financial data...")
 
     results = []
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=10) as executor:
         futures = {executor.submit(process_item, item): item for item in listings}
         for future in as_completed(futures):
             res = future.result()
