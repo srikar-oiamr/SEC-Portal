@@ -256,7 +256,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
             }
         
         # Add employee fallback/value
-        yearly_metrics[y_str]["employees"] = employees if y_str == str(latest_actual) else "N/A"
+        yearly_metrics[y_str]["employees"] = employees
 
     return {
         "company_name": company_name,

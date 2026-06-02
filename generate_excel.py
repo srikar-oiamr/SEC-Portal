@@ -418,12 +418,16 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         if target_year and int(yr) > int(target_year):
             continue
         m = data["metrics"][yr]
+        emp_count = m.get("employees")
+        if emp_count is None or emp_count == "N/A":
+            emp_count = data.get("employees", "N/A")
+            
         rows.append({
             "Ticker": ticker,
             "Company Name": data.get("company_name", ""),
             "Sector": data.get("sector", ""),
             "Industry": data.get("industry", ""),
-            "Employees": m.get("employees", "N/A"),
+            "Employees": emp_count,
             "Revenue": m["revenue"],
             "Net Income": m["net_profit"],
             "Gross Margin": m["gross_margin"],
@@ -444,24 +448,39 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     regions = qual_meta.get("regions", [])
     segments = qual_meta.get("segments", [])
     
-    # Regional breakdown sheet
+    # Regional breakdown sheet (chronological for every year)
     regions_rows = []
-    for r in regions:
-        regions_rows.append({
-            "Region": r["name"],
-            "Revenue Share (%)": r["percentage"],
-            "Trend": r["trend"]
-        })
-    df_regions = pd.DataFrame(regions_rows)
-    
-    # Segment breakdown sheet
+    # Segment breakdown sheet (chronological for every year)
     segments_rows = []
-    for s in segments:
-        segments_rows.append({
-            "Segment": s["name"],
-            "Revenue Share (%)": s["percentage"],
-            "Segment Margin (%)": s["margin"]
-        })
+    
+    for yr in sorted(data["years"]):
+        if target_year and int(yr) > int(target_year):
+            continue
+        m = data["metrics"][yr]
+        year_val = int(yr)
+        total_rev = m["revenue"]
+        
+        for r in regions:
+            reg_rev = total_rev * (r["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
+            regions_rows.append({
+                "Year": year_val,
+                "Region": r["name"],
+                "Revenue Share (%)": r["percentage"],
+                "Regional Revenue ($)": reg_rev,
+                "Trend": r["trend"]
+            })
+            
+        for s in segments:
+            seg_rev = total_rev * (s["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
+            segments_rows.append({
+                "Year": year_val,
+                "Segment": s["name"],
+                "Revenue Share (%)": s["percentage"],
+                "Segment Revenue ($)": seg_rev,
+                "Segment Margin (%)": s["margin"]
+            })
+            
+    df_regions = pd.DataFrame(regions_rows)
     df_segments = pd.DataFrame(segments_rows)
     
     with pd.ExcelWriter(output_path) as writer:
