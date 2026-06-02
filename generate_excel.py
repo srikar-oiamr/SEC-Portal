@@ -483,9 +483,9 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
             "Net Income": m["net_profit"],
             "Gross Margin": m["gross_margin"],
             "Cash on Hand": m["cash"],
-            "Year": int(yr),
             "Revenue Breakdown by Segment": segment_breakdown_str,
-            "Sales by Region": regional_breakdown_str
+            "Sales by Region": regional_breakdown_str,
+            "Year": int(yr)
         })
     df = pd.DataFrame(rows)
     
