@@ -206,12 +206,17 @@ def main():
     
     # Pre-initialize Yahoo Finance session crumbs sequentially in the main thread
     print("Pre-initializing Yahoo Finance session cookies/crumbs...")
-    try:
-        dummy = yf.Ticker("AAPL", session=session)
-        _ = dummy.info
-        print("Yahoo Finance session successfully initialized.")
-    except Exception as e:
-        print(f"Warning: Failed to pre-initialize Yahoo Finance session: {e}")
+    for attempt in range(5):
+        try:
+            dummy = yf.Ticker("AAPL", session=session)
+            _ = dummy.info
+            print("Yahoo Finance session successfully initialized.")
+            break
+        except Exception as e:
+            if attempt < 4:
+                time.sleep(1.0 + attempt * 0.5)
+            else:
+                print(f"Note: Yahoo Finance session initialization deferred: {e}")
         
     print(f"Discovered {len(listings)} listings. Downloading financial data...")
 
