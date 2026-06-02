@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.gemini/
+ngrok.exe
+start_server.vbs
+reports/
+*.pdf
+*.xlsx
+*.zip

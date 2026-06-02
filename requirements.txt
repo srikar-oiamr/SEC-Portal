@@ -1,0 +1,8 @@
+flask
+pandas
+yfinance
+reportlab
+requests
+pypdf
+lxml
+openpyxl
