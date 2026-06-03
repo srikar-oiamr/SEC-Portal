@@ -106,7 +106,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
     company_name = wikipedia_name
     sector = wikipedia_sector
     industry = "Technology Hardware"
-    employees = "N/A"
+    employees = None
     total_cash = "N/A"
     
     info = {}
@@ -117,7 +117,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
                 company_name = info.get('longName') or info.get('shortName') or company_name
                 sector = info.get('sector') or sector
                 industry = info.get('industry') or industry
-                employees = info.get('fullTimeEmployees') or employees
+                employees = info.get('fullTimeEmployees')
                 total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
                 break
         except Exception as e:
@@ -457,7 +457,7 @@ def generate_pdf(ticker, data, qual_meta, output_path, target_year=None):
     story.append(Paragraph(f"What {qual_meta['name']} Does", style_section_h1))
     story.append(Paragraph(qual_meta["summary"], style_body))
 
-    emp_str = f"{data['employees']:,}" if isinstance(data['employees'], (int, float)) else str(data['employees'])
+    emp_str = f"{data['employees']:,}" if isinstance(data['employees'], (int, float)) else ("N/A" if data['employees'] is None else str(data['employees']))
     story.append(Paragraph(
         f"<b>Sector:</b> {data['sector']}  \u00a0|\u00a0  "
         f"<b>Industry:</b> {data['industry']}  \u00a0|\u00a0  "

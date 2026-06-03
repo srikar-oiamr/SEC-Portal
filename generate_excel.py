@@ -72,7 +72,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
     company_name = wikipedia_name
     sector = wikipedia_sector
     industry = "Technology"
-    employees = "N/A"
+    employees = None
     total_cash = "N/A"
     
     info = {}
@@ -83,7 +83,7 @@ def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipe
                 company_name = info.get('longName') or info.get('shortName') or company_name
                 sector = info.get('sector') or sector
                 industry = info.get('industry') or industry
-                employees = info.get('fullTimeEmployees') or "N/A"
+                employees = info.get('fullTimeEmployees')
                 total_cash = info.get('totalCash') or info.get('totalCashOrMarketableSecurities') or "N/A"
                 break
         except Exception:
@@ -279,6 +279,10 @@ def main():
         "regional_breakdown": "Regional Breakdown"
     })
 
+    # Ensure Employees is blank (None) if not available
+    if "Employees" in df.columns:
+        df["Employees"] = df["Employees"].apply(lambda x: None if x == "N/A" or pd.isna(x) else x)
+
     # Reorder columns
     cols = [
         "Ticker", "Company Name", "Sector", "Industry", "Employees",
@@ -447,15 +451,25 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     regions = qual_meta.get("regions", [])
     segments = qual_meta.get("segments", [])
     
+    # Identify the latest year in data["years"] (sorted descending, so index 0 is the latest)
+    latest_year = data["years"][0] if data.get("years") else None
+
     rows = []
     # data["years"] is in descending order, we sort it chronologically for Excel time-series
     for yr in sorted(data["years"]):
         if target_year and int(yr) > int(target_year):
             continue
         m = data["metrics"][yr]
-        emp_count = m.get("employees")
-        if emp_count is None or emp_count == "N/A":
-            emp_count = data.get("employees", "N/A")
+        
+        # Only populate employees for the latest year to avoid estimating historical employee counts
+        if str(yr) != str(latest_year):
+            emp_count = None
+        else:
+            emp_count = m.get("employees")
+            if emp_count is None or emp_count == "N/A":
+                emp_count = data.get("employees")
+            if emp_count == "N/A":
+                emp_count = None
             
         total_rev = m["revenue"]
         
