@@ -852,6 +852,67 @@ def get_metadata(ticker, company_name, sector, industry, year=None):
                 data["risks"] = filtered_risks
             except Exception:
                 pass
+            # Apply historical segment adjustments dynamically to match product launch timelines
+            try:
+                yr_int = int(year)
+                if lookup_ticker == "AAPL":
+                    if yr_int < 2007:
+                        data["segments"] = [
+                            {"name": "Mac", "percentage": 65, "margin": 30},
+                            {"name": "iPod & Accessories", "percentage": 25, "margin": 25},
+                            {"name": "Services & Software", "percentage": 10, "margin": 50}
+                        ]
+                    elif yr_int < 2010:
+                        data["segments"] = [
+                            {"name": "iPhone", "percentage": 56, "margin": 36},
+                            {"name": "Services (iTunes, MobileMe)", "percentage": 22, "margin": 72},
+                            {"name": "Wearables, Home & Accessories (iPod)", "percentage": 10, "margin": 35},
+                            {"name": "Mac", "percentage": 12, "margin": 34}
+                        ]
+                elif lookup_ticker == "MSFT":
+                    if yr_int < 2010:
+                        data["segments"] = [
+                            {"name": "Windows & Client Software", "percentage": 40, "margin": 75},
+                            {"name": "Microsoft Office & Business Productivity", "percentage": 35, "margin": 80},
+                            {"name": "Server Software & Enterprise Tools", "percentage": 15, "margin": 70},
+                            {"name": "Xbox, Games & Devices", "percentage": 10, "margin": 20}
+                        ]
+                elif lookup_ticker == "NVDA":
+                    if yr_int < 2007:
+                        data["segments"] = [
+                            {"name": "Desktop & Mobile Gaming GPUs (GeForce)", "percentage": 80, "margin": 40},
+                            {"name": "Professional Workstation GPUs (Quadro)", "percentage": 20, "margin": 55}
+                        ]
+                    elif yr_int < 2015:
+                        data["segments"] = [
+                            {"name": "Graphics (Gaming & Professional GPUs)", "percentage": 65, "margin": 50},
+                            {"name": "Compute & Networking (Tesla/CUDA GPUs)", "percentage": 30, "margin": 65},
+                            {"name": "Automotive & Embedded Systems", "percentage": 5, "margin": 50}
+                        ]
+                elif lookup_ticker == "AMZN":
+                    if yr_int < 2006:
+                        data["segments"] = [
+                            {"name": "Online Retail (Books, Music, DVD)", "percentage": 75, "margin": 5},
+                            {"name": "Online Retail (Electronics & Other Merchandise)", "percentage": 25, "margin": 4}
+                        ]
+                    elif yr_int < 2015:
+                        data["segments"] = [
+                            {"name": "Online Retail & Marketplace", "percentage": 85, "margin": 6},
+                            {"name": "Amazon Web Services (AWS)", "percentage": 10, "margin": 25},
+                            {"name": "Subscription Services (Prime)", "percentage": 5, "margin": 15}
+                        ]
+                elif lookup_ticker == "NFLX":
+                    if yr_int < 2007:
+                        data["segments"] = [
+                            {"name": "DVD-by-Mail Subscriptions", "percentage": 100, "margin": 12}
+                        ]
+                    elif yr_int < 2015:
+                        data["segments"] = [
+                            {"name": "Streaming Subscriptions", "percentage": 90, "margin": 22},
+                            {"name": "DVD-by-Mail Subscriptions", "percentage": 10, "margin": 15}
+                        ]
+            except Exception:
+                pass
         return data
         
     # Build sector fallback

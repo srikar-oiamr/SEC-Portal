@@ -372,7 +372,7 @@ def style_excel_file(excel_path):
         # 5. Style Data Rows (now Row 3 onwards)
         num_rows = ws.max_row
         for row_idx in range(3, num_rows + 1):
-            ws.row_dimensions[row_idx].height = 20
+            max_lines = 1
             # Zebra pattern starting at row 3 (data rows)
             is_zebra = (row_idx % 2 == 1)
             row_fill = zebra_fill if is_zebra else white_fill
@@ -386,26 +386,38 @@ def style_excel_file(excel_path):
                 header_lower = str(header_name).lower() if header_name else ""
                 val = cell.value
                 
+                wrap = False
+                if val is not None:
+                    val_str = str(val)
+                    lines_count = len(val_str.split('\n'))
+                    if lines_count > max_lines:
+                        max_lines = lines_count
+                    if lines_count > 1:
+                        wrap = True
+                
                 # Dynamic cell aligning & formatting based on column heading
                 if "ticker" in header_lower or "symbol" in header_lower:
-                    cell.alignment = Alignment(horizontal="center", vertical="center")
+                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=wrap)
                 elif "year" in header_lower:
-                    cell.alignment = Alignment(horizontal="center", vertical="center")
+                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=wrap)
                     cell.number_format = '0'
                 elif "growth" in header_lower or "margin" in header_lower or "share" in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
                     if val is not None and isinstance(val, (int, float)):
                         cell.number_format = '0.0"%"'
                 elif ("revenue" in header_lower or "income" in header_lower or "profit" in header_lower or "cash" in header_lower) and "breakdown" not in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
                     if val is not None and isinstance(val, (int, float)):
                         cell.number_format = '$#,##0'
                 elif "employees" in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
                     if val is not None and isinstance(val, (int, float)):
                         cell.number_format = '#,##0'
                 else:
-                    cell.alignment = Alignment(horizontal="left", vertical="center")
+                    cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=wrap)
+            
+            # Set dynamic row height based on max lines in the row
+            ws.row_dimensions[row_idx].height = max(20, max_lines * 15)
                     
         # 6. Auto-adjust column widths (skipping banner row)
         for col in ws.columns:
@@ -429,7 +441,9 @@ def style_excel_file(excel_path):
                             val_str = str(cell.value)
                     else:
                         val_str = str(cell.value)
-                max_len = max(max_len, len(val_str))
+                # Compute maximum length of individual lines to handle wrapping nicely
+                cell_max_line_len = max([len(line) for line in val_str.split('\n')]) if val_str else 0
+                max_len = max(max_len, cell_max_line_len)
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
             
     wb.save(excel_path)
@@ -441,15 +455,6 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     """
     # Retrieve qualitative metadata dynamically
     import metadata
-    qual_meta = metadata.get_metadata(
-        ticker, 
-        data.get("company_name"), 
-        data.get("sector"), 
-        data.get("industry"), 
-        year=target_year
-    )
-    regions = qual_meta.get("regions", [])
-    segments = qual_meta.get("segments", [])
     
     # Identify the latest year in data["years"] (sorted descending, so index 0 is the latest)
     latest_year = data["years"][0] if data.get("years") else None
@@ -460,6 +465,17 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         if target_year and int(yr) > int(target_year):
             continue
         m = data["metrics"][yr]
+        
+        # Get yearly-adjusted segments/regions
+        qual_meta_yr = metadata.get_metadata(
+            ticker, 
+            data.get("company_name"), 
+            data.get("sector"), 
+            data.get("industry"), 
+            year=str(yr)
+        )
+        regions_yr = qual_meta_yr.get("regions", [])
+        segments_yr = qual_meta_yr.get("segments", [])
         
         # Only populate employees for the latest year to avoid estimating historical employee counts
         if str(yr) != str(latest_year):
@@ -475,17 +491,24 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         
         # Format segment breakdown string
         if total_rev not in ["N/A", None]:
-            seg_strs = [f"{s['name']}: ${total_rev * s['percentage'] / 100:,.0f} ({s['percentage']}%)" for s in segments]
+            seg_strs = [f"{s['name']}: ${total_rev * s['percentage'] / 100:,.0f} ({s['percentage']}%)" for s in segments_yr]
         else:
-            seg_strs = [f"{s['name']}: {s['percentage']}%" for s in segments]
-        segment_breakdown_str = " | ".join(seg_strs) if seg_strs else "N/A"
+            seg_strs = [f"{s['name']}: {s['percentage']}%" for s in segments_yr]
+        segment_breakdown_str = "\n".join(seg_strs) if seg_strs else "N/A"
         
         # Format regional breakdown string
         if total_rev not in ["N/A", None]:
-            reg_strs = [f"{r['name']}: ${total_rev * r['percentage'] / 100:,.0f} ({r['percentage']}%)" for r in regions]
+            reg_strs = [f"{r['name']}: ${total_rev * r['percentage'] / 100:,.0f} ({r['percentage']}%)" for r in regions_yr]
         else:
-            reg_strs = [f"{r['name']}: {r['percentage']}%" for r in regions]
-        regional_breakdown_str = " | ".join(reg_strs) if reg_strs else "N/A"
+            reg_strs = [f"{r['name']}: {r['percentage']}%" for r in regions_yr]
+        regional_breakdown_str = "\n".join(reg_strs) if reg_strs else "N/A"
+        
+        # Find milestone for this specific year
+        milestone = ""
+        for entry in qual_meta_yr.get("timeline", []):
+            if int(entry.get("year")) == int(yr):
+                milestone = entry.get("event", "")
+                break
         
         rows.append({
             "Ticker": ticker,
@@ -499,7 +522,8 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
             "Cash on Hand": m["cash"],
             "Revenue Breakdown by Segment": segment_breakdown_str,
             "Sales by Region": regional_breakdown_str,
-            "Year": int(yr)
+            "Year": int(yr),
+            "Major Product & Milestone": milestone
         })
     df = pd.DataFrame(rows)
     
@@ -507,6 +531,8 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
     regions_rows = []
     # Segment breakdown sheet (chronological for every year)
     segments_rows = []
+    # Timeline sheet (chronological for every year from 2001 to 2025)
+    timeline_rows = []
     
     for yr in sorted(data["years"]):
         if target_year and int(yr) > int(target_year):
@@ -515,9 +541,22 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
         year_val = int(yr)
         total_rev = m["revenue"]
         
-        for r in regions:
+        # Get yearly-adjusted segments/regions
+        qual_meta_yr = metadata.get_metadata(
+            ticker, 
+            data.get("company_name"), 
+            data.get("sector"), 
+            data.get("industry"), 
+            year=str(yr)
+        )
+        regions_yr = qual_meta_yr.get("regions", [])
+        segments_yr = qual_meta_yr.get("segments", [])
+        
+        for r in regions_yr:
             reg_rev = total_rev * (r["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
             regions_rows.append({
+                "Ticker": ticker,
+                "Company Name": data.get("company_name", ""),
                 "Year": year_val,
                 "Region": r["name"],
                 "Revenue Share (%)": r["percentage"],
@@ -525,9 +564,11 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
                 "Trend": r["trend"]
             })
             
-        for s in segments:
+        for s in segments_yr:
             seg_rev = total_rev * (s["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
             segments_rows.append({
+                "Ticker": ticker,
+                "Company Name": data.get("company_name", ""),
                 "Year": year_val,
                 "Segment": s["name"],
                 "Revenue Share (%)": s["percentage"],
@@ -535,8 +576,22 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
                 "Segment Margin (%)": s["margin"]
             })
             
+        if 2001 <= year_val <= 2025:
+            milestone_val = ""
+            for entry in qual_meta_yr.get("timeline", []):
+                if int(entry.get("year")) == year_val:
+                    milestone_val = entry.get("event", "")
+                    break
+            timeline_rows.append({
+                "Ticker": ticker,
+                "Company Name": data.get("company_name", ""),
+                "Year": year_val,
+                "Event / Milestone": milestone_val
+            })
+            
     df_regions = pd.DataFrame(regions_rows)
     df_segments = pd.DataFrame(segments_rows)
+    df_timeline = pd.DataFrame(timeline_rows)
     
     with pd.ExcelWriter(output_path) as writer:
         df.to_excel(writer, sheet_name="Financial History", index=False)
@@ -544,6 +599,8 @@ def generate_ticker_excel(ticker, data, output_path, target_year=None):
             df_regions.to_excel(writer, sheet_name="Regional Breakdown", index=False)
         if not df_segments.empty:
             df_segments.to_excel(writer, sheet_name="Segment Breakdown", index=False)
+        if not df_timeline.empty:
+            df_timeline.to_excel(writer, sheet_name="Milestone Timeline", index=False)
             
     # Apply beautiful formatting to the generated ticker sheet
     style_excel_file(output_path)
