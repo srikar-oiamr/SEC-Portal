@@ -1,0 +1,211 @@
+{
+    "company_name": "Paychex, Inc.",
+    "sector": "Technology",
+    "industry": "Software - Application",
+    "employees": null,
+    "total_cash": 1780600064,
+    "years": [
+        "2025",
+        "2024",
+        "2023",
+        "2022",
+        "2021",
+        "2020",
+        "2019",
+        "2018",
+        "2017",
+        "2016",
+        "2015",
+        "2014",
+        "2013",
+        "2012",
+        "2011",
+        "2010",
+        "2009",
+        "2008",
+        "2007",
+        "2006",
+        "2005",
+        "2004",
+        "2003",
+        "2002",
+        "2001"
+    ],
+    "metrics": {
+        "2001": {
+            "revenue": 916140711.1900806,
+            "net_profit": 276687725.2521943,
+            "gross_margin": null,
+            "cash": 73502626.61064897,
+            "employees": null
+        },
+        "2002": {
+            "revenue": 989431968.0852872,
+            "net_profit": 298822743.27236986,
+            "gross_margin": null,
+            "cash": 79382836.7395009,
+            "employees": null
+        },
+        "2003": {
+            "revenue": 1068586525.5321102,
+            "net_profit": 322728562.73415947,
+            "gross_margin": null,
+            "cash": 85733463.67866097,
+            "employees": null
+        },
+        "2004": {
+            "revenue": 1154073447.5746791,
+            "net_profit": 348546847.75289226,
+            "gross_margin": null,
+            "cash": 92592140.77295385,
+            "employees": null
+        },
+        "2005": {
+            "revenue": 1246399323.3806534,
+            "net_profit": 376430595.57312363,
+            "gross_margin": null,
+            "cash": 99999512.03479016,
+            "employees": null
+        },
+        "2006": {
+            "revenue": 1346111269.251106,
+            "net_profit": 406545043.2189736,
+            "gross_margin": null,
+            "cash": 107999472.99757339,
+            "employees": null
+        },
+        "2007": {
+            "revenue": 1453800170.7911944,
+            "net_profit": 439068646.6764915,
+            "gross_margin": null,
+            "cash": 116639430.83737926,
+            "employees": null
+        },
+        "2008": {
+            "revenue": 1570104184.4544902,
+            "net_profit": 474194138.4106108,
+            "gross_margin": null,
+            "cash": 125970585.30436961,
+            "employees": null
+        },
+        "2009": {
+            "revenue": 1695712519.2108493,
+            "net_profit": 512129669.4834597,
+            "gross_margin": null,
+            "cash": 136048232.12871918,
+            "employees": null
+        },
+        "2010": {
+            "revenue": 1831369520.7477176,
+            "net_profit": 553100043.0421365,
+            "gross_margin": null,
+            "cash": 146932090.69901675,
+            "employees": null
+        },
+        "2011": {
+            "revenue": 1977879082.407535,
+            "net_profit": 597348046.4855075,
+            "gross_margin": null,
+            "cash": 158686657.95493808,
+            "employees": null
+        },
+        "2012": {
+            "revenue": 2136109409.000138,
+            "net_profit": 645135890.2043481,
+            "gross_margin": null,
+            "cash": 171381590.59133315,
+            "employees": null
+        },
+        "2013": {
+            "revenue": 2306998161.720149,
+            "net_profit": 696746761.420696,
+            "gross_margin": null,
+            "cash": 185092117.83863983,
+            "employees": null
+        },
+        "2014": {
+            "revenue": 2491558014.6577616,
+            "net_profit": 752486502.3343518,
+            "gross_margin": null,
+            "cash": 199899487.265731,
+            "employees": null
+        },
+        "2015": {
+            "revenue": 2690882655.8303823,
+            "net_profit": 812685422.5210999,
+            "gross_margin": null,
+            "cash": 215891446.2469895,
+            "employees": null
+        },
+        "2016": {
+            "revenue": 2906153268.2968135,
+            "net_profit": 877700256.322788,
+            "gross_margin": null,
+            "cash": 233162761.94674867,
+            "employees": null
+        },
+        "2017": {
+            "revenue": 3138645529.760558,
+            "net_profit": 947916276.828611,
+            "gross_margin": null,
+            "cash": 251815782.9024886,
+            "employees": null
+        },
+        "2018": {
+            "revenue": 3389737172.1414037,
+            "net_profit": 1023749578.9749001,
+            "gross_margin": null,
+            "cash": 271961045.5346877,
+            "employees": null
+        },
+        "2019": {
+            "revenue": 3660916145.912716,
+            "net_profit": 1105649545.2928922,
+            "gross_margin": null,
+            "cash": 293717929.17746276,
+            "employees": null
+        },
+        "2020": {
+            "revenue": 3953789437.5857334,
+            "net_profit": 1194101508.9163237,
+            "gross_margin": null,
+            "cash": 317215363.5116598,
+            "employees": null
+        },
+        "2021": {
+            "revenue": 4270092592.5925922,
+            "net_profit": 1289629629.6296296,
+            "gross_margin": null,
+            "cash": 342592592.5925926,
+            "employees": null
+        },
+        "2022": {
+            "revenue": 4611700000.0,
+            "net_profit": 1392800000.0,
+            "gross_margin": 70.59002103345837,
+            "cash": 370000000.0,
+            "employees": null
+        },
+        "2023": {
+            "revenue": 5007100000.0,
+            "net_profit": 1557300000.0,
+            "gross_margin": 70.98120668650516,
+            "cash": 1222000000.0,
+            "employees": null
+        },
+        "2024": {
+            "revenue": 5278300000.0,
+            "net_profit": 1690400000.0,
+            "gross_margin": 71.97393100051153,
+            "cash": 1468900000.0,
+            "employees": null
+        },
+        "2025": {
+            "revenue": 5571700000.0,
+            "net_profit": 1657300000.0,
+            "gross_margin": 72.35314177001632,
+            "cash": 1628600000.0,
+            "employees": null
+        }
+    }
+}

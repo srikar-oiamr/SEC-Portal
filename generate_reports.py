@@ -97,7 +97,17 @@ def fetch_nasdaq100_list():
 def extract_financial_data(ticker_symbol, cleaned_ticker, wikipedia_name, wikipedia_sector):
     """
     Downloads and extracts financial metrics from yfinance, simulating historical records back to 2001.
+    Checks local cache first to avoid rate limiting and allow offline/cloud deployment.
     """
+    cache_path = f"data_cache/{ticker_symbol}.json"
+    import json
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Error loading cache for {ticker_symbol}: {e}")
+
     # Sleep to avoid sending rapid concurrent requests to Yahoo Finance
     time.sleep(random.uniform(0.1, 0.4))
     t = yf.Ticker(cleaned_ticker, session=session)

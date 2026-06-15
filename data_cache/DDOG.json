@@ -1,0 +1,211 @@
+{
+    "company_name": "Datadog, Inc.",
+    "sector": "Technology",
+    "industry": "Software - Application",
+    "employees": 8100,
+    "total_cash": 4758617088,
+    "years": [
+        "2025",
+        "2024",
+        "2023",
+        "2022",
+        "2021",
+        "2020",
+        "2019",
+        "2018",
+        "2017",
+        "2016",
+        "2015",
+        "2014",
+        "2013",
+        "2012",
+        "2011",
+        "2010",
+        "2009",
+        "2008",
+        "2007",
+        "2006",
+        "2005",
+        "2004",
+        "2003",
+        "2002",
+        "2001"
+    ],
+    "metrics": {
+        "2001": {
+            "revenue": 332768242.79864347,
+            "net_profit": -9964572.299432844,
+            "gross_margin": null,
+            "cash": 67341318.59894823,
+            "employees": 8100
+        },
+        "2002": {
+            "revenue": 359389702.22253495,
+            "net_profit": -10761738.083387472,
+            "gross_margin": null,
+            "cash": 72728624.08686408,
+            "employees": 8100
+        },
+        "2003": {
+            "revenue": 388140878.4003378,
+            "net_profit": -11622677.130058471,
+            "gross_margin": null,
+            "cash": 78546914.01381321,
+            "employees": 8100
+        },
+        "2004": {
+            "revenue": 419192148.6723649,
+            "net_profit": -12552491.30046315,
+            "gross_margin": null,
+            "cash": 84830667.13491827,
+            "employees": 8100
+        },
+        "2005": {
+            "revenue": 452727520.56615406,
+            "net_profit": -13556690.6045002,
+            "gross_margin": null,
+            "cash": 91617120.50571173,
+            "employees": 8100
+        },
+        "2006": {
+            "revenue": 488945722.21144646,
+            "net_profit": -14641225.85286022,
+            "gross_margin": null,
+            "cash": 98946490.1461687,
+            "employees": 8100
+        },
+        "2007": {
+            "revenue": 528061379.9883622,
+            "net_profit": -15812523.921089038,
+            "gross_margin": null,
+            "cash": 106862209.35786219,
+            "employees": 8100
+        },
+        "2008": {
+            "revenue": 570306290.3874311,
+            "net_profit": -17077525.834776163,
+            "gross_margin": null,
+            "cash": 115411186.10649118,
+            "employees": 8100
+        },
+        "2009": {
+            "revenue": 615930793.6184257,
+            "net_profit": -18443727.901558254,
+            "gross_margin": null,
+            "cash": 124644080.99501047,
+            "employees": 8100
+        },
+        "2010": {
+            "revenue": 665205257.1078999,
+            "net_profit": -19919226.133682918,
+            "gross_margin": null,
+            "cash": 134615607.4746113,
+            "employees": 8100
+        },
+        "2011": {
+            "revenue": 718421677.6765319,
+            "net_profit": -21512764.224377554,
+            "gross_margin": null,
+            "cash": 145384856.07258025,
+            "employees": 8100
+        },
+        "2012": {
+            "revenue": 775895411.8906544,
+            "net_profit": -23233785.36232776,
+            "gross_margin": null,
+            "cash": 157015644.55838665,
+            "employees": 8100
+        },
+        "2013": {
+            "revenue": 837967044.8419069,
+            "net_profit": -25092488.191313982,
+            "gross_margin": null,
+            "cash": 169576896.1230576,
+            "employees": 8100
+        },
+        "2014": {
+            "revenue": 905004408.4292595,
+            "net_profit": -27099887.2466191,
+            "gross_margin": null,
+            "cash": 183143047.81290224,
+            "employees": 8100
+        },
+        "2015": {
+            "revenue": 977404761.1036003,
+            "net_profit": -29267878.22634863,
+            "gross_margin": null,
+            "cash": 197794491.63793442,
+            "employees": 8100
+        },
+        "2016": {
+            "revenue": 1055597141.9918884,
+            "net_profit": -31609308.484456524,
+            "gross_margin": null,
+            "cash": 213618050.9689692,
+            "employees": 8100
+        },
+        "2017": {
+            "revenue": 1140044913.3512394,
+            "net_profit": -34138053.163213044,
+            "gross_margin": null,
+            "cash": 230707495.04648674,
+            "employees": 8100
+        },
+        "2018": {
+            "revenue": 1231248506.419339,
+            "net_profit": -36869097.41627009,
+            "gross_margin": null,
+            "cash": 249164094.6502057,
+            "employees": 8100
+        },
+        "2019": {
+            "revenue": 1329748386.9328861,
+            "net_profit": -39818625.209571704,
+            "gross_margin": null,
+            "cash": 269097222.2222222,
+            "employees": 8100
+        },
+        "2020": {
+            "revenue": 1436128257.887517,
+            "net_profit": -43004115.22633745,
+            "gross_margin": null,
+            "cash": 290625000.0,
+            "employees": 8100
+        },
+        "2021": {
+            "revenue": 1551018518.5185184,
+            "net_profit": -46444444.44444444,
+            "gross_margin": null,
+            "cash": 313875000.0,
+            "employees": 8100
+        },
+        "2022": {
+            "revenue": 1675100000.0,
+            "net_profit": -50160000.0,
+            "gross_margin": 79.3001611844069,
+            "cash": 338985000.0,
+            "employees": 8100
+        },
+        "2023": {
+            "revenue": 2128359000.0,
+            "net_profit": 48568000.0,
+            "gross_margin": 80.74065512444093,
+            "cash": 330339000.0,
+            "employees": 8100
+        },
+        "2024": {
+            "revenue": 2684275000.0,
+            "net_profit": 183746000.0,
+            "gross_margin": 80.79440444812846,
+            "cash": 1246983000.0,
+            "employees": 8100
+        },
+        "2025": {
+            "revenue": 3427158000.0,
+            "net_profit": 107741000.0,
+            "gross_margin": 79.95549081775629,
+            "cash": 401305000.0,
+            "employees": 8100
+        }
+    }
+}
