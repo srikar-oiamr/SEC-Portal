@@ -290,7 +290,8 @@ def api_ticker_details(symbol):
             "total_cash": raw_data["total_cash"],
             "summary": qual_meta.get("summary", ""),
             "years": raw_data["years"],
-            "metrics": raw_data["metrics"]
+            "metrics": raw_data["metrics"],
+            "risks_by_year": {str(y): metadata.get_metadata(item["ticker"], raw_data["company_name"], raw_data["sector"], raw_data["industry"], year=y).get("risks", []) for y in raw_data["years"]}
         })
     except Exception as e:
         return jsonify({"error": str(e)}), 500

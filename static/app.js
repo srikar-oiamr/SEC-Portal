@@ -4,6 +4,7 @@ let activeSector = 'All';
 let searchKeyword = '';
 let statusPollingInterval = null;
 let logEventSource = null;
+let currentTickerRisks = {};
 
 // DOM Elements
 const networkUrlEl = document.getElementById('network-url');
@@ -47,6 +48,35 @@ function setupEventListeners() {
     const btnCloseResult = document.getElementById('btn-close-result');
     const tickerResultSection = document.getElementById('ticker-result-section');
 
+    // Tab buttons and content elements
+    const tabBtnDownloads = document.getElementById('tab-btn-downloads');
+    const tabBtnRisks = document.getElementById('tab-btn-risks');
+    const tabContentDownloads = document.getElementById('tab-content-downloads');
+    const tabContentRisks = document.getElementById('tab-content-risks');
+
+    const activateTab = (tabName) => {
+        if (tabName === 'downloads') {
+            tabBtnDownloads.classList.add('active');
+            tabBtnRisks.classList.remove('active');
+            tabContentDownloads.classList.add('active');
+            tabContentRisks.classList.remove('active');
+        } else if (tabName === 'risks') {
+            tabBtnRisks.classList.add('active');
+            tabBtnDownloads.classList.remove('active');
+            tabContentRisks.classList.add('active');
+            tabContentDownloads.classList.remove('active');
+        }
+    };
+
+    tabBtnDownloads.addEventListener('click', () => activateTab('downloads'));
+    tabBtnRisks.addEventListener('click', () => activateTab('risks'));
+
+    // Dropdown risk year change listener
+    const riskYearSelect = document.getElementById('res-risk-year-select');
+    riskYearSelect.addEventListener('change', (e) => {
+        renderRisksForYear(e.target.value);
+    });
+
     btnTopSearch.addEventListener('click', () => {
         const symbol = topSearchInput.value.trim();
         if (symbol) {
@@ -65,6 +95,7 @@ function setupEventListeners() {
 
     btnCloseResult.addEventListener('click', () => {
         tickerResultSection.style.display = 'none';
+        activateTab('downloads');
     });
 
     // Brand Logo Click listener (Go to Home)
@@ -78,6 +109,7 @@ function setupEventListeners() {
         activeSector = 'All';
         renderSectorTags();
         tickerResultSection.style.display = 'none';
+        activateTab('downloads');
         renderTable();
     };
 
@@ -199,6 +231,26 @@ async function searchTickerDirectly(symbol) {
             `;
             yearsGrid.appendChild(yearRow);
         });
+
+        // Store risks to global state
+        currentTickerRisks = data.risks_by_year || {};
+
+        // Populate risks year select dropdown
+        const riskYearSelect = document.getElementById('res-risk-year-select');
+        riskYearSelect.innerHTML = '';
+        if (sortedYears && sortedYears.length > 0) {
+            sortedYears.forEach(year => {
+                const opt = document.createElement('option');
+                opt.value = year;
+                opt.textContent = year;
+                riskYearSelect.appendChild(opt);
+            });
+            // Initially load risks for the latest year
+            renderRisksForYear(sortedYears[0]);
+        } else {
+            const risksList = document.getElementById('res-risks-list');
+            risksList.innerHTML = `<li class="risk-item" style="color: var(--text-secondary);">No risk metadata available.</li>`;
+        }
         
         tickerResultSection.style.display = 'block';
         
@@ -297,6 +349,11 @@ async function refreshStatus() {
 
         // Update Pipeline Indicator
         updatePipelineStatusIndicator(status.pipeline_status);
+
+        // Stop polling if pipeline is no longer running
+        if (status.pipeline_status !== 'running') {
+            stopPollingStatus();
+        }
 
         // Update Table Rows locally if listings already exist
         if (allListings.length > 0) {
@@ -547,7 +604,6 @@ function connectToLogStream() {
     logEventSource.onerror = (err) => {
         console.error('Log stream error:', err);
         logEventSource.close();
-        stopPollingStatus();
         refreshStatus();
     };
 }
@@ -586,3 +642,30 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
+
+function renderRisksForYear(year) {
+    const risksList = document.getElementById('res-risks-list');
+    risksList.innerHTML = '';
+    
+    const risks = currentTickerRisks[year] || [];
+    if (risks.length === 0) {
+        risksList.innerHTML = `<li class="risk-item" style="color: var(--text-secondary); text-align: center; width: 100%; padding: 2rem 0; font-weight: 500;">No risk details available for the year ${year}.</li>`;
+        return;
+    }
+    
+    risks.forEach(risk => {
+        const li = document.createElement('li');
+        li.className = 'risk-item';
+        li.innerHTML = `
+            <span class="risk-item-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+            </span>
+            <span class="risk-text">${risk}</span>
+        `;
+        risksList.appendChild(li);
+    });
+}

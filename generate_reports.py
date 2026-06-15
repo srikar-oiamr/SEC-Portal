@@ -721,6 +721,12 @@ def process_constituent(item):
         # 1. Fetch raw financials
         raw_data = extract_financial_data(ticker, cleaned_ticker, wikipedia_name, wikipedia_sector)
         
+        # Cache raw data locally for generate_excel to reuse
+        os.makedirs("data_cache", exist_ok=True)
+        import json
+        with open(f"data_cache/{ticker}.json", "w", encoding="utf-8") as f:
+            json.dump(raw_data, f, indent=4)
+        
         # 2. Get customized qualitative profile
         qual_meta = metadata.get_metadata(ticker, raw_data["company_name"], raw_data["sector"], raw_data["industry"])
         

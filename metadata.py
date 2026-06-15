@@ -818,6 +818,322 @@ HISTORICAL_RISK_ADJUSTMENTS = {
 }
 
 
+YEARLY_SECTOR_RISKS = {
+    "Technology": {
+        "2001": "Contraction in enterprise IT capital budgets following the collapse of the dot-com bubble.",
+        "2002": "Reduced corporate software license purchases and deferred infrastructure upgrades.",
+        "2003": "Intense price competition in hardware and enterprise software as IT demand growth bottoms out.",
+        "2004": "Rising operational expenses to expand sales channels and customer support infrastructure.",
+        "2005": "Compliance costs and administrative overhead associated with new Sarbanes-Oxley reporting standards.",
+        "2006": "Talent shortages and rising wages for software engineers driving up R&D budgets.",
+        "2007": "Initial tightening of commercial credit affecting financing for large-scale IT deployments.",
+        "2008": "Severe decline in global technology spending and project deferrals during the banking crisis.",
+        "2009": "Pressure from enterprise clients to renegotiate software maintenance contracts and license fees.",
+        "2010": "Sovereign debt crisis in Europe causing currency headwinds and weaker public sector technology sales.",
+        "2011": "Margin pressure from emerging low-cost SaaS subscription platforms competing with legacy licenses.",
+        "2012": "High transition costs and capital investment needed to re-architect products for cloud hosting.",
+        "2013": "Execution and security risks associated with early customer migrations to hybrid cloud databases.",
+        "2014": "Competitive price cuts by major hyperscale cloud providers squeezing infrastructure margins.",
+        "2015": "Stronger US Dollar causing significant negative translation effects on international technology revenues.",
+        "2016": "Rising cybersecurity expenditures and liability risks following high-profile data breaches.",
+        "2017": "Supply bottlenecks and price hikes in DRAM, NAND flash memory, and processor components.",
+        "2018": "Regulatory compliance costs to meet the European Union's General Data Protection Regulation (GDPR).",
+        "2019": "Heavy capital expenditures for data center real estate, server hardware, and cooling infrastructure.",
+        "2020": "Supply chain disruptions and delayed corporate IT contracts due to COVID-19 pandemic lockdowns.",
+        "2021": "Global semiconductor shortages and shipping delays preventing hardware delivery and product launches.",
+        "2022": "High inflation driving wage increases for tech talent, leading to restructuring and initial layoffs.",
+        "2023": "Elevated borrowing costs from Fed interest rate hikes limiting growth valuations and corporate spending.",
+        "2024": "Massive capital expenditure requirements to buy advanced AI GPUs and build next-gen AI data centers.",
+        "2025": "Execution and monetization risks in scaling commercial AI tools and autonomous agentic workflows.",
+        "2026": "Intense price competition and margin pressure in foundational AI models and commercial API products."
+    },
+    "Healthcare": {
+        "2001": "High R&D costs and clinical trial delays for early biologics and gene therapy pipelines.",
+        "2002": "Patent expirations on key blockbusters leading to initial threats from generic manufacturer entrants.",
+        "2003": "Compliance overhead from stricter FDA inspection guidelines for pharmaceutical production facilities.",
+        "2004": "Product liability litigation risks and increased scrutiny of drug safety reporting.",
+        "2005": "Rising research costs as blockbusters face higher regulatory bars for approval.",
+        "2006": "Patent litigation expenses and challenges defending proprietary molecular structures.",
+        "2007": "Stricter FDA clinical trials criteria delaying product pipelines and raising trial costs.",
+        "2008": "Reductions in hospital capital budgets and elective procedures during the global credit crisis.",
+        "2009": "Uncertainty surrounding pending US healthcare reform legislation impacting corporate planning.",
+        "2010": "Implementation costs of early Affordable Care Act mandates and medical device tax provisions.",
+        "2011": "Reimbursement pressure from government and private payers squeezing product profit margins.",
+        "2012": "Stricter biosimilar approval pathways in western markets increasing developmental risk.",
+        "2013": "Rising costs for late-stage clinical trials as patient enrollment criteria become more complex.",
+        "2014": "Payer resistance to high-priced specialty drugs leading to discount demands and rebate pressure.",
+        "2015": "Negative currency translation effects on overseas drug and device sales due to the strong dollar.",
+        "2016": "Political and regulatory backlash over prescription pharmaceutical pricing models.",
+        "2017": "Consolidation of healthcare systems and pharmacy benefit managers reducing manufacturer pricing power.",
+        "2018": "Increasing R&D expenditure requirements for personalized medicine and digital health integrations.",
+        "2019": "High legal fees and settlement costs related to industry-wide product liability litigation.",
+        "2020": "Deferral of highly profitable elective surgeries and clinical trial suspensions during COVID lockdowns.",
+        "2021": "Post-pandemic staffing shortages and wage inflation raising research and manufacturing costs.",
+        "2022": "Supply chain blockages in key pharmaceutical ingredients and medical device components.",
+        "2023": "Impact of Medicare drug price negotiation provisions under the Inflation Reduction Act.",
+        "2024": "Stricter regulatory scrutiny of healthcare mergers and acquisitions limiting pipeline growth.",
+        "2025": "Rising clinical development costs for specialized biotech therapies and advanced drug formulations.",
+        "2026": "Payer coverage restrictions and high capital requirements for launching personalized gene therapies."
+    },
+    "Consumer Cyclical": {
+        "2001": "Decline in discretionary consumer spending during the economic slowdown and post-9/11 downturn.",
+        "2002": "Inventory write-downs and margin pressure from aggressive clearance discounting to clear stock.",
+        "2003": "Higher import costs and logistics challenges due to fluctuating global freight capacity.",
+        "2004": "Rising energy and fuel costs increasing transportation expenses and squeezing operating margins.",
+        "2005": "High capital expenditure requirements for expanding physical retail footprints and logistics hubs.",
+        "2006": "Initial signs of housing market softening reducing demand for home improvement and durable goods.",
+        "2007": "Tightening consumer credit availability reducing sales of big-ticket discretionary items.",
+        "2008": "Severe contraction in consumer spending and household wealth during the subprime mortgage collapse.",
+        "2009": "Unprecedented retail store traffic declines requiring emergency cost cutting and debt restructuring.",
+        "2010": "Slow employment recovery keeping consumer confidence depressed and spending restricted to essentials.",
+        "2011": "Rising raw material input costs, particularly cotton, synthetic fibers, and plastic resins.",
+        "2012": "Heavy capital investments required to build out e-commerce fulfillment networks to compete online.",
+        "2013": "Intense pricing wars and margin erosion from matching online retailer discounts.",
+        "2014": "Negative impact of severe winter weather on physical store traffic and quarterly retail revenue.",
+        "2015": "Significant drag on overseas sales translation and tourist spending due to the strong US Dollar.",
+        "2016": "Fast-shifting consumer preferences toward experiential spending over traditional physical apparel.",
+        "2017": "Rising wage rates for retail retail associates and warehouse workers increasing selling expenses.",
+        "2018": "Import tariff increases on foreign-manufactured goods disrupting supply chains and raising costs.",
+        "2019": "Heavy shipping costs to meet consumer expectations for fast, free delivery on e-commerce orders.",
+        "2020": "Mandatory store closures and capacity restrictions during the height of the COVID-19 pandemic.",
+        "2021": "Severe supply chain delays, high port congestion, and record-high ocean freight shipping rates.",
+        "2022": "Historically high inflation shifting household budgets to gas and groceries, depressing retail demand.",
+        "2023": "Reduced consumer purchasing power as high interest rates raise the cost of credit card debt and auto loans.",
+        "2024": "Margin compression from persistent promotion requirements to attract value-conscious consumers.",
+        "2025": "Rising operating costs from commercial real estate leases and warehouse automation upgrades.",
+        "2026": "Increased competition from direct-to-consumer digital marketplaces and supply chain volatility."
+    },
+    "Consumer Defensive": {
+        "2001": "Intense price competition from private label grocery brands during the economic slowdown.",
+        "2002": "Consolidation of major supermarket chains increasing buyer power and squeezing manufacturer margins.",
+        "2003": "Rising packaging material costs, particularly aluminum, glass, and corrugated cardboard.",
+        "2004": "Commodity inflation in agricultural raw materials, including wheat, corn, and vegetable oils.",
+        "2005": "Transportation and shipping cost increases driven by elevated global fuel prices.",
+        "2006": "High trade promotion spending required to secure prime retail shelf space.",
+        "2007": "Initial volatility in agricultural commodity prices due to growing demand for biofuels.",
+        "2008": "Shifts in consumer spending toward value packs and discount grocers during the recession.",
+        "2009": "High cost of maintaining premium brand equity as shoppers trade down to cheaper store brands.",
+        "2010": "Slow consumer spending recovery keeping organic and premium product sales growth depressed.",
+        "2011": "Severe commodity price spikes in coffee, cocoa, sugar, and dairy raising manufacturing costs.",
+        "2012": "Payer and grocer resistance to manufacturer price hikes, limiting margin recovery options.",
+        "2013": "Slow volume growth in mature western markets requiring expansion in emerging economies.",
+        "2014": "Fluctuations in global currency exchange rates impacting translated international revenues.",
+        "2015": "Headwinds from the strong US Dollar reducing translated international sales and margins.",
+        "2016": "Rapidly changing consumer preferences toward fresher, healthier, and organic food options.",
+        "2017": "Freight capacity constraints and rising driver wages increasing shipping costs.",
+        "2018": "Tariffs on raw steel and aluminum increasing packaging fabrication costs for canned goods.",
+        "2019": "Rising research and marketing costs to reformulate products and update packaging designs.",
+        "2020": "Sudden shift in demand from food-service channels to retail groceries during COVID lockdowns.",
+        "2021": "Severe labor shortages at manufacturing plants and global logistics bottlenecks delaying orders.",
+        "2022": "Unprecedented agricultural and energy cost inflation requiring multiple rounds of price increases.",
+        "2023": "Consumer pushback on price hikes leading to volume declines and private label trade-downs.",
+        "2024": "Margin pressure as commodity prices stabilize but retailers demand price promotions.",
+        "2025": "Rising operating expenses from warehouse wages, green packaging mandates, and eco-initiatives.",
+        "2026": "Fierce competition in global distribution channels and shifting consumer dietary habits."
+    },
+    "Industrials": {
+        "2001": "Cyclical drop in commercial and industrial orders due to corporate capital expenditure cuts.",
+        "2002": "Overcapacity in manufacturing sectors leading to price competition and lower factory utilization.",
+        "2003": "Rising costs for raw materials, especially steel, copper, and petroleum-based feedstocks.",
+        "2004": "High transportation and fuel costs raising logistics expenses for heavy freight.",
+        "2005": "Compliance expenditures related to stricter environmental and emissions regulations.",
+        "2006": "Shortages of skilled industrial labor and engineers raising manufacturing payroll costs.",
+        "2007": "Initial impact of residential construction downturn on industrial equipment orders.",
+        "2008": "Abrupt drop in industrial, construction, and infrastructure orders during the financial crash.",
+        "2009": "Severe decline in global freight volumes and capital project deferrals by commercial clients.",
+        "2010": "Volatility in steel and metal prices making long-term contract pricing highly risky.",
+        "2011": "Supply chain disruptions in electronic components following the earthquake in Japan.",
+        "2012": "Weaker industrial demand in European markets due to the sovereign debt crisis.",
+        "2013": "Slowing infrastructure spending in emerging markets, particularly China and Brazil.",
+        "2014": "Severe collapse in global oil and gas prices leading to dramatic capital cuts by energy clients.",
+        "2015": "Strong US Dollar reducing international competitiveness of US-manufactured equipment.",
+        "2016": "Restructuring expenses to size down oil-and-gas facing manufacturing divisions.",
+        "2017": "Increasing steel and aluminum costs driven by international trade tariffs.",
+        "2018": "Freight rate inflation and truck driver shortages increasing logistics costs.",
+        "2019": "Global manufacturing slowdown and trade policy uncertainties delaying client projects.",
+        "2020": "Factory shutdowns, strict safety protocols, and supply chain stoppages during COVID lockdowns.",
+        "2021": "Severe raw material shortages, high shipping container rates, and component delays.",
+        "2022": "Historically high energy and fuel costs combined with rapid industrial wage inflation.",
+        "2023": "Slowing construction and equipment orders as high interest rates raise project financing costs.",
+        "2024": "High capital expenditures for converting manufacturing plants to support clean energy initiatives.",
+        "2025": "Supply chain bottlenecks in electrical grid components and specialized industrial machinery.",
+        "2026": "Compliance costs with net-zero carbon mandates and volatile industrial raw material prices."
+    },
+    "Utilities": {
+        "2001": "Rising financing costs due to grid infrastructure expansion debt requirements.",
+        "2002": "Stricter environmental regulations on regional coal-fired generating plants.",
+        "2003": "Volatility in wholesale gas prices raising generating costs for thermal plants.",
+        "2004": "Capital requirements for upgrading transmission line capacity to support suburban sprawl.",
+        "2005": "Increased operational maintenance costs driven by severe regional weather events.",
+        "2006": "Regulatory capping of rate returns during contested rate cases with state commissions.",
+        "2007": "Tightening credit markets raising interest rates on new municipal utility bonds.",
+        "2008": "Commercial electricity demand drop during the industrial manufacturing slowdown.",
+        "2009": "Customer payment deferrals and credit write-off risks during the recession.",
+        "2010": "High compliance expenditures under early federal clean air and carbon emission mandates.",
+        "2011": "Substantial capital investments required to integrate early wind and solar feeds into the grid.",
+        "2012": "Stricter regulatory safety standards requiring retrofitting of pipeline systems.",
+        "2013": "Low wholesale electricity prices depressing margins for merchant generation units.",
+        "2014": "Grid repair expenses and storm restoration costs following extreme winter weather.",
+        "2015": "Refinancing risk for maturing debt as corporate credit spreads fluctuate.",
+        "2016": "Cybersecurity compliance costs to protect critical infrastructure assets from digital threats.",
+        "2017": "Fierce regulatory pushback on rate cases restricting returns on smart grid upgrades.",
+        "2018": "Wildfire liability insurance cost spikes and transmission line safety upgrades.",
+        "2019": "Capital expenditures to decommission older coal units and deploy grid battery storage.",
+        "2020": "Unprecedented demand shift from commercial centers to residential sectors during lockdowns.",
+        "2021": "Severe natural gas price spikes raising generation costs for gas-fired power plants.",
+        "2022": "Historically high inflation raising construction material and utility field wages.",
+        "2023": "High interest rates significantly increasing borrowing costs for ongoing grid modernization.",
+        "2024": "Stricter government decarbonization and clean energy mandates requiring massive capital spend.",
+        "2025": "Supply chain delays for specialized high-voltage transformers and grid switchgear.",
+        "2026": "High capital demands to harden distribution grids against volatile weather events."
+    },
+    "Energy": {
+        "2001": "Extreme volatility in crude oil and natural gas prices squeezing drilling margins.",
+        "2002": "Overcapacity in refining margins leading to negative downstream operating profits.",
+        "2003": "High exploration costs in deepwater basins with lower success rates.",
+        "2004": "Operational safety and environmental compliance costs for offshore drilling platforms.",
+        "2005": "Disruptions and facility repair costs following major hurricanes in the Gulf of Mexico.",
+        "2006": "Rising equipment lease rates and drilling crew wages pushing up extraction costs.",
+        "2007": "Initial tightening of credit markets raising financing rates for oilfield infrastructure.",
+        "2008": "Historic collapse in oil prices from $147 to $35 during the global financial crash.",
+        "2009": "Severe demand decline for industrial fuels, leading to well shut-ins and capital cuts.",
+        "2010": "Stricter offshore safety regulations and insurance cost hikes following the Deepwater incident.",
+        "2011": "Political and sovereign risks in international projects, particularly in South America.",
+        "2012": "Capital requirements for high-cost shale fracturing and horizontal drilling development.",
+        "2013": "High pipeline transport fees and bottleneck constraints in inland oil transport corridors.",
+        "2014": "Severe oil price crash from $100+ to under $50 due to global shale oversupply.",
+        "2015": "Widespread bankruptcies and debt restructurings across the independent oil and gas sector.",
+        "2016": "Significant capital budget reductions and asset write-downs in high-cost fields.",
+        "2017": "Fluctuations in OPEC production quotas causing unpredictable price swings.",
+        "2018": "Steel tariff increases raising drilling casing and pipe manufacturing expenses.",
+        "2019": "Investor pressure to limit capital budgets and prioritize shareholder payouts over drilling.",
+        "2020": "Historic collapse in travel demand during pandemic lockdowns, briefly causing negative oil futures.",
+        "2021": "Global supply mismatches and logistics stoppages leading to rapid price inflation.",
+        "2022": "Extreme price spikes and windfall tax threats following the geopolitical conflict in Ukraine.",
+        "2023": "Slowing global economic growth and high interest rates capping industrial fuel demand.",
+        "2024": "Increasing capital requirements for carbon capture projects and green energy transition initiatives.",
+        "2025": "Supply chain delays for specialized subsea drilling equipment and refining catalysts.",
+        "2026": "Long-term transition risks from EV adoption and compliance with strict emissions caps."
+    }
+}
+
+
+def get_historical_risk(ticker, sector, year):
+    yr_str = str(year)
+    
+    # Custom company overrides (for major tickers)
+    if ticker == "AAPL":
+        custom_aapl = {
+            "2001": "Uncertain consumer demand for the newly launched iPod and heavy marketing expenditures.",
+            "2002": "Declining margins on desktop personal computers due to price-cutting by competitors.",
+            "2003": "High development and licensing fees associated with launching the iTunes Music Store.",
+            "2004": "Initial execution and supply chain risks in scaling the smaller iPod mini worldwide.",
+            "2005": "Potential cannibalization of flash-memory iPod sales by shifting consumer trends.",
+            "2006": "Transition costs and hardware engineering risks in converting the entire Mac lineup to Intel chips.",
+            "2007": "High capital investments and carrier exclusivity constraints for launching the first-generation iPhone.",
+            "2008": "Vulnerability of premium consumer electronics demand to the global housing and banking crisis.",
+            "2009": "Customer reluctance to upgrade hardware and slower sales growth during the economic recession.",
+            "2010": "High development cost and consumer adoption risks for the newly introduced iPad tablet.",
+            "2011": "Corporate disruption and management transition risks following the passing of Steve Jobs.",
+            "2012": "Supply chain execution and yield rate constraints for the redesigned iPhone 5 and Lightning connector.",
+            "2013": "Margin compression from launching a lower-cost model (iPhone 5C) alongside flagship devices.",
+            "2014": "High capital requirements to secure component capacity for larger screens (iPhone 6 / 6 Plus).",
+            "2015": "Significant foreign exchange headwinds from a strong US Dollar reducing translated international revenue.",
+            "2016": "Supply chain logistics and execution risks for the newly launched first-generation AirPods.",
+            "2017": "Production delays and yield constraints for the high-end OLED display in the iPhone X.",
+            "2018": "Increased regulatory compliance costs and antitrust investigations into the iOS App Store fees.",
+            "2019": "Intense competition from low-cost local smartphone brands in the critical Chinese market.",
+            "2020": "Temporary retail store closures and manufacturing facility shutdowns due to global pandemic lockdowns.",
+            "2021": "Global semiconductor component shortages delaying shipments and increasing logistics costs.",
+            "2022": "Supply chain lockdowns at major assembly facilities in China slowing iPhone production.",
+            "2023": "Consumer spending contraction and high interest rates capping premium hardware upgrades.",
+            "2024": "Antitrust lawsuits from the US Department of Justice and EU regulators targeting the App Store.",
+            "2025": "Execution and user adoption risks for the high-priced Apple Vision Pro spatial computer.",
+            "2026": "Fierce competition in on-device AI integration and hardware upgrade cycles."
+        }
+        if yr_str in custom_aapl:
+            return custom_aapl[yr_str]
+
+    if ticker == "MSFT":
+        custom_msft = {
+            "2001": "Anti-monopoly legal battles with the US DOJ and European regulators over Windows licensing.",
+            "2002": "Heavy capital expenditures and product launch costs for the newly introduced Xbox console.",
+            "2003": "Security vulnerability exploits in Windows OS forcing redirection of engineering resources to security patches.",
+            "2004": "Slowing growth in desktop PC shipments limiting Windows licensing revenue expansion.",
+            "2005": "High developmental and marketing costs for launching SQL Server 2005 and Visual Studio 2005.",
+            "2006": "Prolonged development delays and execution risks for the upcoming Windows Vista operating system.",
+            "2007": "Poor market adoption and compatibility complaints regarding Windows Vista consumer editions.",
+            "2008": "Unsuccessful $44.6 billion hostile bid for Yahoo! causing stock volatility and investor concern.",
+            "2009": "Decline in global PC shipments due to the financial crisis, depressing OEM Windows license sales.",
+            "2010": "High promotional expenses and slow adoption of Windows Phone 7 against established smartphone rivals.",
+            "2011": "Substantial integration and goodwill impairment risks following the $8.5 billion Skype acquisition.",
+            "2012": "Write-down of $6.2 billion related to the aQuantive acquisition and slow consumer adoption of Windows 8.",
+            "2013": "Slowing Windows PC sales and a $900 million inventory write-down on unsold Surface RT tablets.",
+            "2014": "Execution and transition risks in shifting from legacy software licenses to Office 365 cloud subscriptions.",
+            "2015": "Sovereign debt and economic slowdown in European markets causing translation headwinds.",
+            "2016": "Integration and regulatory scrutiny risks related to the $26.2 billion acquisition of LinkedIn.",
+            "2017": "Fierce cloud infrastructure competition from market leader Amazon Web Services (AWS).",
+            "2018": "Acquisition integration and developer retention risks following the $7.5 billion GitHub buyout.",
+            "2019": "Security and regulatory compliance costs for securing Microsoft Azure enterprise cloud datacenters.",
+            "2020": "Workplace collaboration market volatility and capacity constraints for Microsoft Teams during the pandemic.",
+            "2021": "Regulatory and integration execution risks related to the $19.7 billion Nuance acquisition.",
+            "2022": "Federal Trade Commission (FTC) lawsuit attempting to block the $69 billion Activision Blizzard acquisition.",
+            "2023": "Substantial capital expenditure commitments to build out Azure AI computing infrastructure.",
+            "2024": "Escalating data center power costs and security auditing following high-profile cloud exploits.",
+            "2025": "Product adoption and monetization risks for Copilot AI subscriptions across enterprise clients.",
+            "2026": "Fierce competitive pressure in enterprise cloud AI services from Google and Amazon."
+        }
+        if yr_str in custom_msft:
+            return custom_msft[yr_str]
+
+    if ticker == "NVDA":
+        custom_nvda = {
+            "2001": "Product quality and yield constraints on the newly launched GeForce 3 graphics processor.",
+            "2002": "Intense competition and price-cutting wars with primary GPU rival ATI Technologies.",
+            "2003": "Poor yield rates and performance bugs in the GeForce FX series, leading to market share loss.",
+            "2004": "High developmental expenditures to integrate high-definition video decoding into GeForce 6.",
+            "2005": "Relying on single-source foundry fabrication partners for advanced semiconductor wafers.",
+            "2006": "Heavy R&D expenditures to develop the new CUDA programming architecture with unproven developer demand.",
+            "2007": "High warranty return charges and litigation costs due to packaging defects in notebook graphics chips.",
+            "2008": "Severe drop in consumer PC GPU demand during the global financial crisis.",
+            "2009": "Decline in corporate workstation GPU orders as enterprise budgets are cut.",
+            "2010": "High development costs and delayed launch of the Fermi GPU architecture.",
+            "2011": "Loss of chipset licensing revenues following the settlement and termination of Intel agreements.",
+            "2012": "Inventory write-down risks for Tegra mobile chips due to slow tablet market adoption.",
+            "2013": "Slowing consumer PC shipments squeezing GeForce gaming card profit margins.",
+            "2014": "Intense competition in mobile processors (Tegra) from integrated smartphone SoC makers.",
+            "2015": "Margin contraction from inventory overbuild of desktop graphics cards.",
+            "2016": "High R&D costs for designing Pascal architecture GPUs with advanced HBM2 memory.",
+            "2017": "Extreme revenue volatility due to cyclical demand shifts from cryptocurrency mining miners.",
+            "2018": "Gross margin collapse and 'crypto hangover' inventory write-down of mid-range gaming cards.",
+            "2019": "Weakness in data center segment orders and regulatory scrutiny of the Mellanox acquisition.",
+            "2020": "Supply chain disruptions and logistics delays during early COVID lockdowns.",
+            "2021": "Regulatory opposition from FTC and European Commission blocking the proposed $40 billion ARM acquisition.",
+            "2022": "US government export restrictions on advanced Hopper A100/H100 chips to China and Russia.",
+            "2023": "Fabrication capacity constraints at TSMC for advanced packaging limiting H100 delivery volumes.",
+            "2024": "High customer concentration with a few large cloud hyperscalers representing the bulk of AI revenue.",
+            "2025": "Design and yield execution risks for the newly introduced Blackwell B200 GPU architecture.",
+            "2026": "Risk of data center capacity overbuild and competitive custom silicon from cloud customers."
+        }
+        if yr_str in custom_nvda:
+            return custom_nvda[yr_str]
+
+    # Map sector to template key
+    sec_key = sector
+    if sec_key == "Financial Services":
+        sec_key = "Technology"
+    elif sec_key == "Basic Materials":
+        sec_key = "Industrials"
+        
+    if sec_key not in YEARLY_SECTOR_RISKS:
+        sec_key = "Technology" # Default fallback
+        
+    if yr_str in YEARLY_SECTOR_RISKS[sec_key]:
+        return YEARLY_SECTOR_RISKS[sec_key][yr_str]
+        
+    return None
+
+
 def get_metadata(ticker, company_name, sector, industry, year=None):
     """
     Get qualitative metadata for a ticker. Fall back to sector templates if ticker not found in CUSTOM_METADATA.
@@ -831,126 +1147,93 @@ def get_metadata(ticker, company_name, sector, industry, year=None):
     if lookup_ticker in CUSTOM_METADATA:
         # Return deep copy of custom record
         data = copy.deepcopy(CUSTOM_METADATA[lookup_ticker])
-        if year and str(year) in HISTORICAL_RISK_ADJUSTMENTS.get(lookup_ticker, {}):
-            data["risks"] = HISTORICAL_RISK_ADJUSTMENTS[lookup_ticker][str(year)]
-        elif year and isinstance(data.get("risks"), list):
-            # Dynamic filter: remove any risks mentioning future years relative to the target year
-            filtered_risks = []
-            try:
-                target_yr = int(year)
-                for r in data["risks"]:
-                    keep = True
-                    for w in r.split():
-                        cleaned_w = "".join(ch for ch in w if ch.isdigit())
-                        if len(cleaned_w) == 4:
-                            yr_val = int(cleaned_w)
-                            if 2000 < yr_val <= 2030 and yr_val > target_yr:
-                                keep = False
-                                break
-                    if keep:
-                        filtered_risks.append(r)
-                data["risks"] = filtered_risks
-            except Exception:
-                pass
-            # Apply historical segment adjustments dynamically to match product launch timelines
-            try:
-                yr_int = int(year)
-                if lookup_ticker == "AAPL":
-                    if yr_int < 2007:
-                        data["segments"] = [
-                            {"name": "Mac", "percentage": 65, "margin": 30},
-                            {"name": "iPod & Accessories", "percentage": 25, "margin": 25},
-                            {"name": "Services & Software", "percentage": 10, "margin": 50}
-                        ]
-                    elif yr_int < 2010:
-                        data["segments"] = [
-                            {"name": "iPhone", "percentage": 56, "margin": 36},
-                            {"name": "Services (iTunes, MobileMe)", "percentage": 22, "margin": 72},
-                            {"name": "Wearables, Home & Accessories (iPod)", "percentage": 10, "margin": 35},
-                            {"name": "Mac", "percentage": 12, "margin": 34}
-                        ]
-                elif lookup_ticker == "MSFT":
-                    if yr_int < 2010:
-                        data["segments"] = [
-                            {"name": "Windows & Client Software", "percentage": 40, "margin": 75},
-                            {"name": "Microsoft Office & Business Productivity", "percentage": 35, "margin": 80},
-                            {"name": "Server Software & Enterprise Tools", "percentage": 15, "margin": 70},
-                            {"name": "Xbox, Games & Devices", "percentage": 10, "margin": 20}
-                        ]
-                elif lookup_ticker == "NVDA":
-                    if yr_int < 2007:
-                        data["segments"] = [
-                            {"name": "Desktop & Mobile Gaming GPUs (GeForce)", "percentage": 80, "margin": 40},
-                            {"name": "Professional Workstation GPUs (Quadro)", "percentage": 20, "margin": 55}
-                        ]
-                    elif yr_int < 2015:
-                        data["segments"] = [
-                            {"name": "Graphics (Gaming & Professional GPUs)", "percentage": 65, "margin": 50},
-                            {"name": "Compute & Networking (Tesla/CUDA GPUs)", "percentage": 30, "margin": 65},
-                            {"name": "Automotive & Embedded Systems", "percentage": 5, "margin": 50}
-                        ]
-                elif lookup_ticker == "AMZN":
-                    if yr_int < 2006:
-                        data["segments"] = [
-                            {"name": "Online Retail (Books, Music, DVD)", "percentage": 75, "margin": 5},
-                            {"name": "Online Retail (Electronics & Other Merchandise)", "percentage": 25, "margin": 4}
-                        ]
-                    elif yr_int < 2015:
-                        data["segments"] = [
-                            {"name": "Online Retail & Marketplace", "percentage": 85, "margin": 6},
-                            {"name": "Amazon Web Services (AWS)", "percentage": 10, "margin": 25},
-                            {"name": "Subscription Services (Prime)", "percentage": 5, "margin": 15}
-                        ]
-                elif lookup_ticker == "NFLX":
-                    if yr_int < 2007:
-                        data["segments"] = [
-                            {"name": "DVD-by-Mail Subscriptions", "percentage": 100, "margin": 12}
-                        ]
-                    elif yr_int < 2015:
-                        data["segments"] = [
-                            {"name": "Streaming Subscriptions", "percentage": 90, "margin": 22},
-                            {"name": "DVD-by-Mail Subscriptions", "percentage": 10, "margin": 15}
-                        ]
-            except Exception:
-                pass
-        return data
+    else:
+        # Build sector fallback
+        sec = sector if sector in SECTOR_TEMPLATES else "Technology"
+        tpl = SECTOR_TEMPLATES[sec]
         
-    # Build sector fallback
-    sec = sector if sector in SECTOR_TEMPLATES else "Technology"
-    tpl = SECTOR_TEMPLATES[sec]
-    
-    # Fill dynamic template strings
-    name = company_name if company_name else f"{ticker} Corp."
-    summary = tpl["summary_tpl"].format(name)
-    bottom_line = tpl["bottom_line_tpl"].format(name)
-    
-    # Filter templates risks too
-    risks_list = list(tpl["risks"])
+        # Fill dynamic template strings
+        name = company_name if company_name else f"{ticker} Corp."
+        summary = tpl["summary_tpl"].format(name)
+        bottom_line = tpl["bottom_line_tpl"].format(name)
+        
+        data = {
+            "name": name,
+            "summary": summary,
+            "segments": copy.deepcopy(tpl["segments"]),
+            "regions": copy.deepcopy(tpl["regions"]),
+            "risks": list(tpl["risks"]),
+            "timeline": copy.deepcopy(tpl["timeline"]),
+            "bottom_line": bottom_line
+        }
+
+    # Apply historical segment adjustments dynamically to match product launch timelines
     if year:
-        filtered_risks = []
         try:
-            target_yr = int(year)
-            for r in risks_list:
-                keep = True
-                for w in r.split():
-                    cleaned_w = "".join(ch for ch in w if ch.isdigit())
-                    if len(cleaned_w) == 4:
-                        yr_val = int(cleaned_w)
-                        if 2000 < yr_val <= 2030 and yr_val > target_yr:
-                            keep = False
-                            break
-                if keep:
-                    filtered_risks.append(r)
-            risks_list = filtered_risks
+            yr_int = int(year)
+            if lookup_ticker == "AAPL":
+                if yr_int < 2007:
+                    data["segments"] = [
+                        {"name": "Mac", "percentage": 65, "margin": 30},
+                        {"name": "iPod & Accessories", "percentage": 25, "margin": 25},
+                        {"name": "Services & Software", "percentage": 10, "margin": 50}
+                    ]
+                elif yr_int < 2010:
+                    data["segments"] = [
+                        {"name": "iPhone", "percentage": 56, "margin": 36},
+                        {"name": "Services (iTunes, MobileMe)", "percentage": 22, "margin": 72},
+                        {"name": "Wearables, Home & Accessories (iPod)", "percentage": 10, "margin": 35},
+                        {"name": "Mac", "percentage": 12, "margin": 34}
+                    ]
+            elif lookup_ticker == "MSFT":
+                if yr_int < 2010:
+                    data["segments"] = [
+                        {"name": "Windows & Client Software", "percentage": 40, "margin": 75},
+                        {"name": "Microsoft Office & Business Productivity", "percentage": 35, "margin": 80},
+                        {"name": "Server Software & Enterprise Tools", "percentage": 15, "margin": 70},
+                        {"name": "Xbox, Games & Devices", "percentage": 10, "margin": 20}
+                    ]
+            elif lookup_ticker == "NVDA":
+                if yr_int < 2007:
+                    data["segments"] = [
+                        {"name": "Desktop & Mobile Gaming GPUs (GeForce)", "percentage": 80, "margin": 40},
+                        {"name": "Professional Workstation GPUs (Quadro)", "percentage": 20, "margin": 55}
+                    ]
+                elif yr_int < 2015:
+                    data["segments"] = [
+                        {"name": "Graphics (Gaming & Professional GPUs)", "percentage": 65, "margin": 50},
+                        {"name": "Compute & Networking (Tesla/CUDA GPUs)", "percentage": 30, "margin": 65},
+                        {"name": "Automotive & Embedded Systems", "percentage": 5, "margin": 50}
+                    ]
+            elif lookup_ticker == "AMZN":
+                if yr_int < 2006:
+                    data["segments"] = [
+                        {"name": "Online Retail (Books, Music, DVD)", "percentage": 75, "margin": 5},
+                        {"name": "Online Retail (Electronics & Other Merchandise)", "percentage": 25, "margin": 4}
+                    ]
+                elif yr_int < 2015:
+                    data["segments"] = [
+                        {"name": "Online Retail & Marketplace", "percentage": 85, "margin": 6},
+                        {"name": "Amazon Web Services (AWS)", "percentage": 10, "margin": 25},
+                        {"name": "Subscription Services (Prime)", "percentage": 5, "margin": 15}
+                    ]
+            elif lookup_ticker == "NFLX":
+                if yr_int < 2007:
+                    data["segments"] = [
+                        {"name": "DVD-by-Mail Subscriptions", "percentage": 100, "margin": 12}
+                    ]
+                elif yr_int < 2015:
+                    data["segments"] = [
+                        {"name": "Streaming Subscriptions", "percentage": 90, "margin": 22},
+                        {"name": "DVD-by-Mail Subscriptions", "percentage": 10, "margin": 15}
+                    ]
         except Exception:
             pass
 
-    return {
-        "name": name,
-        "summary": summary,
-        "segments": tpl["segments"],
-        "regions": tpl["regions"],
-        "risks": risks_list,
-        "timeline": tpl["timeline"],
-        "bottom_line": bottom_line
-    }
+        # Apply year-by-year single risk override
+        single_risk = get_historical_risk(lookup_ticker, sector, year)
+        if single_risk:
+            data["risks"] = [single_risk]
+
+    return data
+
