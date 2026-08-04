@@ -129,11 +129,49 @@ def run_pipeline():
                     add_log(clean_line)
             current_process.stdout.close()
             return_code = current_process.wait()
+            
+        if return_code == 0:
+            add_log("SYSTEM: PDF & Excel generation completed successfully. Refreshing SQLite database...")
+            cmd_db = [sys.executable, "import_to_db.py"]
+            current_process = subprocess.Popen(
+                cmd_db,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                env=env,
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+            for line in iter(current_process.stdout.readline, ''):
+                clean_line = line.strip('\r\n')
+                if clean_line:
+                    add_log(clean_line)
+            current_process.stdout.close()
+            return_code = current_process.wait()
+            
+        if return_code == 0:
+            add_log("SYSTEM: SQLite database updated. Refreshing MS SQL Server database...")
+            cmd_mssql = ["uv", "run", "--with", "pyodbc", "import_to_mssql.py"]
+            current_process = subprocess.Popen(
+                cmd_mssql,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                env=env,
+                cwd=os.path.dirname(os.path.abspath(__file__))
+            )
+            for line in iter(current_process.stdout.readline, ''):
+                clean_line = line.strip('\r\n')
+                if clean_line:
+                    add_log(clean_line)
+            current_process.stdout.close()
+            return_code = current_process.wait()
         
         with process_lock:
             if return_code == 0:
                 pipeline_status = "success"
-                add_log("SYSTEM: PDF & Excel generation pipeline completed successfully!")
+                add_log("SYSTEM: PDF, Excel, SQLite, and MS SQL Server database pipeline completed successfully!")
             else:
                 pipeline_status = "failed"
                 add_log(f"SYSTEM ERROR: Pipeline process exited with code {return_code}")

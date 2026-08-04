@@ -88,6 +88,37 @@ def fetch_nasdaq100_list():
         return listings
     except Exception as e:
         print(f"Error fetching Wikipedia Nasdaq 100 components: {e}")
+        # Try to load local cache as fallback listings
+        cache_dir = "data_cache"
+        if os.path.exists(cache_dir):
+            import json
+            print("Attempting to load listings from local cache fallback...")
+            listings = []
+            try:
+                for f in os.listdir(cache_dir):
+                    if f.endswith(".json"):
+                        ticker = f[:-5]
+                        cleaned_ticker = ticker.replace('.', '-')
+                        filepath = os.path.join(cache_dir, f)
+                        try:
+                            with open(filepath, "r", encoding="utf-8") as jf:
+                                data = json.load(jf)
+                                company = data.get("company_name", ticker)
+                                sector = data.get("sector", "Technology")
+                            listings.append({
+                                "ticker": ticker,
+                                "cleaned_ticker": cleaned_ticker,
+                                "company": company,
+                                "sector": sector
+                            })
+                        except Exception:
+                            pass
+                if listings:
+                    print(f"Loaded {len(listings)} listings from local cache fallback.")
+                    return listings
+            except Exception as cache_err:
+                print(f"Failed to read local cache directory: {cache_err}")
+        
         # Return fallback listings in case Wikipedia is unavailable
         return []
 
