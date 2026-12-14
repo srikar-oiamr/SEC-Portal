@@ -1,12 +1,13 @@
 __pycache__/
 *.pyc
-*.pyo
-*.pyd
-.gemini/
+.venv/
 ngrok.exe
 start_server.vbs
 reports/
+data_cache/
 *.pdf
 *.xlsx
+!data/zacks_cp.xlsx
 *.zip
-
+.gemini/
+.env

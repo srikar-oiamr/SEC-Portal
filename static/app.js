@@ -1,671 +1,585 @@
-// Application State
-let allListings = [];
-let activeSector = 'All';
-let searchKeyword = '';
-let statusPollingInterval = null;
-let logEventSource = null;
-let currentTickerRisks = {};
+const state = {
+  page: 1,
+  perPage: 50,
+  totalPages: 1,
+  totalItems: 0,
+  selectedTicker: null,
+  currentBundle: null,
+  activeTab: "financials",
+  countryInitialized: false,
+  debounceTimer: null,
+};
 
-// DOM Elements
-const networkUrlEl = document.getElementById('network-url');
-const totalListingsEl = document.getElementById('stat-total-listings');
-const compiledReportsEl = document.getElementById('stat-compiled-reports');
-const compiledPercentEl = document.getElementById('stat-compiled-percent');
-const zipSizeEl = document.getElementById('stat-zip-size');
-const zipDescEl = document.getElementById('stat-zip-desc');
-const pipelineIndicatorEl = document.getElementById('stat-pipeline-indicator');
-const pipelineDescEl = document.getElementById('stat-pipeline-desc');
+const el = (id) => document.getElementById(id);
 
-const btnGenerate = document.getElementById('btn-generate');
-const btnDownloadZip = document.getElementById('btn-download-zip');
-
-const terminalSection = document.getElementById('terminal-section');
-const terminalLog = document.getElementById('terminal-log');
-
-const searchBox = document.getElementById('search-box');
-const filterContainer = document.getElementById('filter-container');
-const listingsTableBody = document.getElementById('listings-table-body');
-
-// On load
-document.addEventListener('DOMContentLoaded', () => {
-    initDashboard();
-    setupEventListeners();
-});
-
-function setupEventListeners() {
-    // Search Box Input Listener
-    searchBox.addEventListener('input', (e) => {
-        searchKeyword = e.target.value.toLowerCase().trim();
-        renderTable();
-    });
-
-    // Generate Button Listener
-    btnGenerate.addEventListener('click', startReportGeneration);
-
-    // Top Search Elements
-    const btnTopSearch = document.getElementById('btn-top-search');
-    const topSearchInput = document.getElementById('top-search-input');
-    const btnCloseResult = document.getElementById('btn-close-result');
-    const tickerResultSection = document.getElementById('ticker-result-section');
-
-    // Tab buttons and content elements
-    const tabBtnDownloads = document.getElementById('tab-btn-downloads');
-    const tabBtnRisks = document.getElementById('tab-btn-risks');
-    const tabContentDownloads = document.getElementById('tab-content-downloads');
-    const tabContentRisks = document.getElementById('tab-content-risks');
-
-    const activateTab = (tabName) => {
-        if (tabName === 'downloads') {
-            tabBtnDownloads.classList.add('active');
-            tabBtnRisks.classList.remove('active');
-            tabContentDownloads.classList.add('active');
-            tabContentRisks.classList.remove('active');
-        } else if (tabName === 'risks') {
-            tabBtnRisks.classList.add('active');
-            tabBtnDownloads.classList.remove('active');
-            tabContentRisks.classList.add('active');
-            tabContentDownloads.classList.remove('active');
-        }
-    };
-
-    tabBtnDownloads.addEventListener('click', () => activateTab('downloads'));
-    tabBtnRisks.addEventListener('click', () => activateTab('risks'));
-
-    // Dropdown risk year change listener
-    const riskYearSelect = document.getElementById('res-risk-year-select');
-    riskYearSelect.addEventListener('change', (e) => {
-        renderRisksForYear(e.target.value);
-    });
-
-    btnTopSearch.addEventListener('click', () => {
-        const symbol = topSearchInput.value.trim();
-        if (symbol) {
-            searchTickerDirectly(symbol);
-        }
-    });
-
-    topSearchInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            const symbol = topSearchInput.value.trim();
-            if (symbol) {
-                searchTickerDirectly(symbol);
-            }
-        }
-    });
-
-    btnCloseResult.addEventListener('click', () => {
-        tickerResultSection.style.display = 'none';
-        activateTab('downloads');
-    });
-
-    // Brand Logo Click listener (Go to Home)
-    const brandLogo = document.getElementById('brand-logo');
-    const btnResultHome = document.getElementById('btn-result-home');
-    
-    const goHome = () => {
-        topSearchInput.value = '';
-        searchBox.value = '';
-        searchKeyword = '';
-        activeSector = 'All';
-        renderSectorTags();
-        tickerResultSection.style.display = 'none';
-        activateTab('downloads');
-        renderTable();
-    };
-
-    if (brandLogo) {
-        brandLogo.addEventListener('click', goHome);
-    }
-    if (btnResultHome) {
-        btnResultHome.addEventListener('click', goHome);
-    }
+function showToast(msg, duration = 3200) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.add("hidden"), duration);
 }
 
-async function searchTickerDirectly(symbol) {
-    const tickerResultSection = document.getElementById('ticker-result-section');
-    const topSearchError = document.getElementById('top-search-error');
-    const btnTopSearch = document.getElementById('btn-top-search');
-    
-    topSearchError.style.display = 'none';
-    
-    try {
-        btnTopSearch.setAttribute('disabled', 'true');
-        btnTopSearch.innerHTML = 'Searching...';
-        
-        const res = await fetch(`/api/ticker/${symbol}`);
-        if (!res.ok) {
-            throw new Error(`Ticker "${symbol.toUpperCase()}" not found or data retrieval failed.`);
-        }
-        
-        const data = await res.json();
-        if (data.error) {
-            throw new Error(data.error);
-        }
-        
-        // Populate Ticker Result Card
-        document.getElementById('res-ticker-title').textContent = `${data.ticker} — ${data.company_name}`;
-        document.getElementById('res-ticker-subtitle').textContent = `Sector: ${data.sector} | Industry: ${data.industry}`;
-        document.getElementById('res-ticker-summary').textContent = data.summary;
-        
-        // Formatted cash
-        let cashStr = 'N/A';
-        if (data.total_cash && data.total_cash !== 'N/A') {
-            const val = parseFloat(data.total_cash);
-            if (!isNaN(val)) {
-                if (val >= 1e9) cashStr = `$${(val/1e9).toFixed(2)} Billion`;
-                else if (val >= 1e6) cashStr = `$${(val/1e6).toFixed(2)} Million`;
-                else cashStr = `$${val.toLocaleString()}`;
-            } else {
-                cashStr = data.total_cash;
-            }
-        }
-        
-        // Formatted employees
-        let empStr = 'N/A';
-        if (data.employees && data.employees !== 'N/A') {
-            const val = parseInt(data.employees);
-            empStr = !isNaN(val) ? val.toLocaleString() : data.employees;
-        }
-        
-        document.getElementById('res-employees').textContent = empStr;
-        document.getElementById('res-cash').textContent = cashStr;
-        
-        // Set Download Links
-        const latestYear = data.years && data.years.length ? Math.max(...data.years.map(y => parseInt(y))) : 2025;
-        const earliestYear = data.years && data.years.length ? Math.min(...data.years.map(y => parseInt(y))) : 2001;
-        
-        const lnkPdf = document.getElementById('lnk-download-pdf');
-        lnkPdf.href = `/api/ticker/${data.ticker}/pdf`;
-        lnkPdf.setAttribute('download', `${data.ticker}_Executive_Summary_${earliestYear}-${latestYear}.pdf`);
-        lnkPdf.innerHTML = `
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            Download PDF (${earliestYear}–${latestYear} History)
-        `;
-        
-        const lnkExcel = document.getElementById('lnk-download-excel');
-        lnkExcel.href = `/api/ticker/${data.ticker}/excel`;
-        lnkExcel.setAttribute('download', `${data.ticker}_Financial_History_${earliestYear}-${latestYear}.xlsx`);
-        lnkExcel.innerHTML = `
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
-            Download Excel (${earliestYear}–${latestYear} History)
-        `;
-        
-        // Populate Yearly Grid
-        const yearsGrid = document.getElementById('res-years-grid');
-        yearsGrid.innerHTML = '';
-        
-        // Sort years descending
-        const sortedYears = [...data.years].sort((a, b) => parseInt(b) - parseInt(a));
-        
-        sortedYears.forEach(year => {
-            const yearRow = document.createElement('div');
-            yearRow.className = 'year-download-row';
-            yearRow.innerHTML = `
-                <span class="year-label">${year}</span>
-                <div class="year-actions">
-                    <a href="/api/ticker/${data.ticker}/pdf?year=${year}" class="btn-small-icon btn-small-pdf" title="Download ${year} PDF Summary" download="${data.ticker}_Executive_Summary_${year}.pdf">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                    </a>
-                    <a href="/api/ticker/${data.ticker}/excel?year=${year}" class="btn-small-icon btn-small-excel" title="Download ${year} Excel Sheet" download="${data.ticker}_Financial_History_${year}.xlsx">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                            <line x1="16" y1="13" x2="8" y2="13"></line>
-                            <line x1="16" y1="17" x2="8" y2="17"></line>
-                        </svg>
-                    </a>
-                </div>
-            `;
-            yearsGrid.appendChild(yearRow);
-        });
-
-        // Store risks to global state
-        currentTickerRisks = data.risks_by_year || {};
-
-        // Populate risks year select dropdown
-        const riskYearSelect = document.getElementById('res-risk-year-select');
-        riskYearSelect.innerHTML = '';
-        if (sortedYears && sortedYears.length > 0) {
-            sortedYears.forEach(year => {
-                const opt = document.createElement('option');
-                opt.value = year;
-                opt.textContent = year;
-                riskYearSelect.appendChild(opt);
-            });
-            // Initially load risks for the latest year
-            renderRisksForYear(sortedYears[0]);
-        } else {
-            const risksList = document.getElementById('res-risks-list');
-            risksList.innerHTML = `<li class="risk-item" style="color: var(--text-secondary);">No risk metadata available.</li>`;
-        }
-        
-        tickerResultSection.style.display = 'block';
-        
-    } catch (err) {
-        console.error(err);
-        topSearchError.textContent = err.message || 'Error searching ticker.';
-        topSearchError.style.display = 'block';
-        tickerResultSection.style.display = 'none';
-    } finally {
-        btnTopSearch.removeAttribute('disabled');
-        btnTopSearch.innerHTML = `
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            Search Ticker
-        `;
-    }
+function fmtMoney(val, currency = "$") {
+  if (val === null || val === undefined || Number.isNaN(val)) return "—";
+  const sign = val < 0 ? "-" : "";
+  const abs = Math.abs(val);
+  if (abs >= 1e12) return `${sign}${currency}${(abs / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sign}${currency}${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}${currency}${(abs / 1e6).toFixed(2)}M`;
+  if (abs >= 1e3) return `${sign}${currency}${(abs / 1e3).toFixed(1)}K`;
+  return `${sign}${currency}${abs.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
-async function initDashboard() {
-    try {
-        // Fetch host network details
-        const infoRes = await fetch('/api/info');
-        const info = await infoRes.json();
-        if (networkUrlEl) {
-            networkUrlEl.textContent = info.local_url;
-        }
-
-        // Fetch initial status and listings
-        await refreshStatus();
-        await fetchListings();
-
-        // If generation is already running, reconnect to logs
-        if (pipelineIndicatorEl.classList.contains('status-running')) {
-            connectToLogStream();
-            startPollingStatus();
-        }
-    } catch (err) {
-        console.error('Failed to initialize dashboard:', err);
-        addLogLine('SYSTEM ERROR: Could not connect to the backend server.', 'error');
-    }
+function fmtNum(val, decimals = 0) {
+  if (val === null || val === undefined || Number.isNaN(val)) return "—";
+  return Number(val).toLocaleString(undefined, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 }
 
-async function fetchListings() {
-    try {
-        const res = await fetch('/api/listings');
-        allListings = await res.json();
-        totalListingsEl.textContent = allListings.length;
-        
-        // Render sector tags and listings table
-        renderSectorTags();
-        renderTable();
-    } catch (err) {
-        console.error('Failed to fetch listings:', err);
-        listingsTableBody.innerHTML = `
-            <tr>
-                <td colspan="4" style="text-align: center; color: var(--accent-rose); padding: 3rem; font-weight: bold;">
-                    Error loading listings database. Please restart server.
-                </td>
-            </tr>
-        `;
-    }
+function fmtPct(val) {
+  if (val === null || val === undefined || Number.isNaN(val)) return "—";
+  return `${Number(val).toFixed(1)}%`;
 }
 
-async function refreshStatus() {
-    try {
-        const res = await fetch('/api/status');
-        const status = await res.json();
-        
-        // Update stats
-        const compiledCount = status.compiled_count;
-        const totalCount = status.total_count || 101;
-        const percentage = Math.round((compiledCount / totalCount) * 100);
-        
-        compiledReportsEl.textContent = `${compiledCount} / ${totalCount}`;
-        compiledPercentEl.textContent = `${percentage}% complete`;
-
-        // Update ZIP info
-        if (status.zip_exists) {
-            zipSizeEl.textContent = status.zip_size;
-            zipDescEl.textContent = `Last generated: ${status.zip_modified}`;
-            btnDownloadZip.removeAttribute('disabled');
-            btnDownloadZip.classList.remove('btn-secondary');
-            btnDownloadZip.classList.add('btn-primary');
-            // Give it a glow
-            btnDownloadZip.style.boxShadow = '0 4px 20px rgba(6, 182, 212, 0.3)';
-        } else {
-            zipSizeEl.textContent = 'Not Found';
-            zipDescEl.textContent = 'Compile PDFs to bundle archive';
-            btnDownloadZip.setAttribute('disabled', 'true');
-            btnDownloadZip.classList.remove('btn-primary');
-            btnDownloadZip.classList.add('btn-secondary');
-            btnDownloadZip.style.boxShadow = 'none';
-        }
-
-        // Update Pipeline Indicator
-        updatePipelineStatusIndicator(status.pipeline_status);
-
-        // Stop polling if pipeline is no longer running
-        if (status.pipeline_status !== 'running') {
-            stopPollingStatus();
-        }
-
-        // Update Table Rows locally if listings already exist
-        if (allListings.length > 0) {
-            allListings.forEach(item => {
-                item.compiled = status.compiled_files.includes(`${item.ticker}_Executive_Summary_2025.pdf`);
-            });
-            renderTable();
-        }
-    } catch (err) {
-        console.error('Error fetching status:', err);
-    }
+function esc(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
-function updatePipelineStatusIndicator(status) {
-    // Reset indicators
-    pipelineIndicatorEl.className = 'status-indicator';
-    
-    if (status === 'running') {
-        pipelineIndicatorEl.classList.add('status-running');
-        pipelineIndicatorEl.textContent = 'Running';
-        pipelineDescEl.textContent = 'Financial database extraction in progress...';
-        btnGenerate.setAttribute('disabled', 'true');
-        btnGenerate.innerHTML = `
-            <svg class="spinner" width="18" height="18" viewBox="0 0 50 50" style="animation: spin 1s linear infinite; margin-right: 0.5rem;">
-                <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="80, 200"></circle>
-            </svg>
-            Compiling Reports...
-        `;
-    } else if (status === 'success') {
-        pipelineIndicatorEl.classList.add('status-success');
-        pipelineIndicatorEl.textContent = 'Success';
-        pipelineDescEl.textContent = 'All summaries successfully compiled!';
-        btnGenerate.removeAttribute('disabled');
-        btnGenerate.innerHTML = `
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
-            Generate Reports
-        `;
-    } else if (status === 'failed') {
-        pipelineIndicatorEl.classList.add('status-failed');
-        pipelineIndicatorEl.textContent = 'Failed';
-        pipelineDescEl.textContent = 'Pipeline execution encountered errors.';
-        btnGenerate.removeAttribute('disabled');
-        btnGenerate.innerHTML = `
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
-            Generate Reports
-        `;
+function triggerExcelDownload(ticker, year = "") {
+  const clean = encodeURIComponent(ticker.trim().toUpperCase());
+  const params = year ? `?year=${encodeURIComponent(year)}` : "";
+  const url = `/api/ticker/${clean}/excel${params}`;
+  showToast(`Generating SEC Excel workbook for ${ticker.toUpperCase()}...`);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function loadInfo() {
+  try {
+    const res = await fetch("/api/info");
+    const info = await res.json();
+    el("pillUniverse").textContent = `${fmtNum(info.universe_total)} Zacks CP Tickers`;
+    if (info.sec_cik_ready) {
+      el("pillSecMap").textContent = `${fmtNum(info.sec_mapped_total)} SEC CIK Matched`;
     } else {
-        pipelineIndicatorEl.classList.add('status-idle');
-        pipelineIndicatorEl.textContent = 'Idle';
-        pipelineDescEl.textContent = 'Ready to launch execution pipeline';
-        btnGenerate.removeAttribute('disabled');
-        btnGenerate.innerHTML = `
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
-            Generate Reports
-        `;
+      el("pillSecMap").textContent = "SEC CIK Map: On-Demand / Offline";
     }
+    el("uaInput").value = info.user_agent || "";
+
+    const exSel = el("exchangeSelect");
+    const currentEx = exSel.value;
+    exSel.innerHTML = `<option value="">All Exchanges</option>` +
+      (info.exchanges || []).map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+    exSel.value = currentEx;
+
+    const ccSel = el("countrySelect");
+    const countries = info.countries || [];
+    const currentCc = ccSel.value;
+    const orderedCountries = countries.includes("US")
+      ? ["US", ...countries.filter((c) => c !== "US")]
+      : countries;
+    ccSel.innerHTML = `<option value="">All Countries</option>` +
+      orderedCountries
+        .map((c) => `<option value="${esc(c)}">${c === "US" ? "US (USA)" : esc(c)}</option>`)
+        .join("");
+
+    if (!state.countryInitialized) {
+      ccSel.value = countries.includes("US") ? "US" : "";
+      state.countryInitialized = true;
+    } else {
+      ccSel.value = currentCc;
+    }
+  } catch (err) {
+    console.error(err);
+  }
 }
 
-function renderSectorTags() {
-    // Extract unique sectors
-    const sectors = new Set();
-    allListings.forEach(item => {
-        if (item.sector) sectors.add(item.sector);
-    });
+async function loadListings(page = 1) {
+  state.page = page;
+  const params = new URLSearchParams({
+    q: el("searchInput").value.trim(),
+    exchange: el("exchangeSelect").value,
+    country: el("countrySelect").value,
+    sec_only: el("secOnlyToggle").checked ? "true" : "false",
+    page: String(state.page),
+    per_page: String(state.perPage),
+  });
 
-    // Create sorted sector list
-    const sortedSectors = Array.from(sectors).sort();
+  try {
+    const res = await fetch(`/api/listings?${params.toString()}`);
+    const data = await res.json();
+    state.totalItems = data.total;
+    state.totalPages = data.total_pages;
+    state.page = data.page;
 
-    filterContainer.innerHTML = '';
-    
-    // Add "All" tag
-    const allTag = document.createElement('div');
-    allTag.className = `tag ${activeSector === 'All' ? 'active' : ''}`;
-    allTag.textContent = 'All Sectors';
-    allTag.dataset.sector = 'All';
-    allTag.onclick = () => selectSector('All');
-    filterContainer.appendChild(allTag);
+    el("resultsMeta").textContent = `Showing ${data.items.length} of ${fmtNum(data.total)} tickers`;
+    el("pageIndicator").textContent = `Page ${data.page} / ${data.total_pages}`;
+    el("btnPrevPage").disabled = data.page <= 1;
+    el("btnNextPage").disabled = data.page >= data.total_pages;
 
-    // Add dynamic tags
-    sortedSectors.forEach(sector => {
-        const tag = document.createElement('div');
-        tag.className = `tag ${activeSector === sector ? 'active' : ''}`;
-        tag.textContent = sector;
-        tag.dataset.sector = sector;
-        tag.onclick = () => selectSector(sector);
-        filterContainer.appendChild(tag);
-    });
+    const tbody = el("listingsBody");
+    if (!data.items.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">No matching tickers in Zacks CP. You can still type any ticker above and click Inspect / Download Excel.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.items
+      .map((item) => {
+        const selected = state.selectedTicker === item.ticker ? "selected-row" : "";
+        const isIdx = item.ticker.endsWith(".X") || /index|indices|gids|nasd_ind/i.test(item.exchange || "");
+        const secBadge = item.has_sec
+          ? `<span class="pill pill-accent">CIK ${esc(item.cik)}</span>`
+          : `<span class="pill pill-muted">${isIdx ? "Market Index" : "OTC / Non-SEC"}</span>`;
+        return `
+          <tr class="${selected}" data-ticker="${esc(item.ticker)}">
+            <td><span class="ticker-tag">${esc(item.ticker)}</span></td>
+            <td>${esc(item.company)}</td>
+            <td>${esc(item.exchange || "—")}</td>
+            <td>${esc(item.country_code || "—")}</td>
+            <td>${secBadge}</td>
+            <td class="actions-col">
+              <div class="row-actions">
+                <button class="btn btn-sm btn-primary btn-inspect" data-ticker="${esc(item.ticker)}" type="button">Inspect</button>
+                <button class="btn btn-sm btn-excel btn-dl" data-ticker="${esc(item.ticker)}" type="button">Excel</button>
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join("");
+  } catch (err) {
+    el("listingsBody").innerHTML = `<tr><td colspan="6" class="empty-cell">Error loading directory: ${esc(err.message)}</td></tr>`;
+  }
 }
 
-function selectSector(sector) {
-    activeSector = sector;
-    
-    // Toggle active state in UI
-    const tags = filterContainer.querySelectorAll('.tag');
-    tags.forEach(tag => {
-        if (tag.dataset.sector === sector) {
-            tag.classList.add('active');
-        } else {
-            tag.classList.remove('active');
-        }
-    });
+async function inspectTicker(symbol) {
+  const ticker = (symbol || "").trim().toUpperCase();
+  if (!ticker) return;
+  state.selectedTicker = ticker;
 
-    renderTable();
+  document.querySelectorAll("#listingsBody tr").forEach((tr) => {
+    tr.classList.toggle("selected-row", tr.dataset.ticker === ticker);
+  });
+
+  el("inspectorEmpty").classList.add("hidden");
+  el("inspectorContent").classList.remove("hidden");
+  el("insTicker").textContent = ticker;
+  el("insCompany").textContent = "Loading live SEC EDGAR data...";
+  el("insCik").textContent = "Fetching...";
+  el("insMetaLine").textContent = "Querying SEC submissions, XBRL facts, buybacks, and Form 4 filings...";
+  el("kpiStrip").innerHTML = "";
+  el("tabBody").innerHTML = `<p class="muted">Fetching live SEC filings and financials...</p>`;
+
+  try {
+    const res = await fetch(`/api/ticker/${encodeURIComponent(ticker)}`);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const bundle = await res.json();
+    state.currentBundle = bundle;
+    renderInspector(bundle);
+  } catch (err) {
+    el("insCompany").textContent = ticker;
+    el("insMetaLine").textContent = `Error fetching SEC data: ${err.message}`;
+    el("tabBody").innerHTML = `<p class="muted">Could not fetch SEC data (${esc(err.message)}).</p>`;
+  }
 }
 
-function renderTable() {
-    // Filter listings based on active filters
-    const filtered = allListings.filter(item => {
-        const matchesSector = (activeSector === 'All') || (item.sector === activeSector);
-        const matchesSearch = 
-            item.ticker.toLowerCase().includes(searchKeyword) ||
-            item.company.toLowerCase().includes(searchKeyword) ||
-            (item.sector && item.sector.toLowerCase().includes(searchKeyword));
-        return matchesSector && matchesSearch;
-    });
+function renderInspector(b) {
+  const p = b.profile || {};
+  el("insTicker").textContent = b.ticker;
+  el("insCompany").textContent = b.company;
+  el("insCik").textContent = p.cik ? `CIK ${p.cik}` : (p.is_index ? "Market Index (No SEC)" : "Non-SEC / OTC");
+  el("insMetaLine").textContent = [
+    p.exchange || "No Exchange",
+    p.sector || "",
+    p.industry || "",
+    p.sic ? `SIC ${p.sic}` : "",
+    p.fiscal_year_end ? `FY End ${p.fiscal_year_end}` : "",
+  ]
+    .filter(Boolean)
+    .join("  •  ");
+  el("btnOpenEdgar").href = p.edgar_url || "#";
 
-    listingsTableBody.innerHTML = '';
+  const hist = b.financial_history || [];
+  const yrSel = el("excelYearSelect");
+  yrSel.innerHTML = `<option value="">All Years (Multi-Year)</option>` +
+    hist.map((r) => `<option value="${r.year}">${r.year}</option>`).join("");
 
-    if (filtered.length === 0) {
-        listingsTableBody.innerHTML = `
+  const latest = hist[0] || {};
+  const latestBb = (b.buybacks || [])[0] || {};
+  const kpis = [
+    { label: `Revenue (${latest.year || "Latest"})`, val: fmtMoney(latest.revenue) },
+    { label: "Net Income", val: fmtMoney(latest.net_income) },
+    { label: "Gross Margin", val: fmtPct(latest.gross_margin) },
+    { label: "Cash on Hand", val: fmtMoney(latest.cash) },
+    { label: "Share Buybacks", val: fmtMoney(latestBb.buybacks_usd) },
+    { label: "Free Cash Flow", val: fmtMoney(latest.free_cash_flow) },
+  ];
+  el("kpiStrip").innerHTML = kpis
+    .map((k) => `<div class="kpi-card"><div class="kpi-label">${esc(k.label)}</div><div class="kpi-value">${esc(k.val)}</div></div>`)
+    .join("");
+
+  if (!b.has_sec) {
+    state.activeTab = "profile";
+    document.querySelectorAll("#inspectorTabs .tab").forEach((t) =>
+      t.classList.toggle("active", t.dataset.tab === "profile")
+    );
+  }
+  renderActiveTab();
+}
+
+function renderActiveTab() {
+  const b = state.currentBundle;
+  if (!b) return;
+  const body = el("tabBody");
+  const tab = state.activeTab;
+
+  if (tab === "financials") {
+    const rows = b.financial_history || [];
+    if (!rows.length) {
+      const msg = (b.sec_errors && b.sec_errors[0]) || `No annual SEC XBRL financial facts found for ${b.ticker}.`;
+      body.innerHTML = `<p class="muted">${esc(msg)}</p>`;
+      return;
+    }
+    body.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Year</th><th>Period End</th><th>Form</th>
+            <th class="num">Revenue</th><th class="num">Net Income</th>
+            <th class="num">Gross Margin</th><th class="num">Cash</th>
+            <th class="num">Op Cash Flow</th><th class="num">Free Cash Flow</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
             <tr>
-                <td colspan="4" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
-                    No listings match the current search filters.
-                </td>
+              <td><strong>${r.year}</strong></td>
+              <td>${esc(r.period_end)}</td>
+              <td>${esc(r.form)}</td>
+              <td class="num">${fmtMoney(r.revenue)}</td>
+              <td class="num">${fmtMoney(r.net_income)}</td>
+              <td class="num">${fmtPct(r.gross_margin)}</td>
+              <td class="num">${fmtMoney(r.cash)}</td>
+              <td class="num">${fmtMoney(r.operating_cash_flow)}</td>
+              <td class="num">${fmtMoney(r.free_cash_flow)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  if (tab === "buybacks") {
+    const rows = b.buybacks || [];
+    if (!rows.length) {
+      body.innerHTML = `<p class="muted">No SEC XBRL buyback or capital return facts found for ${esc(b.ticker)}.</p>`;
+      return;
+    }
+    body.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Year</th><th>Form</th><th class="num">Buybacks ($)</th>
+            <th class="num">Shares Repurchased</th><th class="num">Dividends ($)</th>
+            <th class="num">CapEx ($)</th><th class="num">Total Capital Returned</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
+            <tr>
+              <td><strong>${r.year}</strong></td>
+              <td>${esc(r.form)}</td>
+              <td class="num">${fmtMoney(r.buybacks_usd)}</td>
+              <td class="num">${fmtNum(r.buybacks_shares)}</td>
+              <td class="num">${fmtMoney(r.dividends_usd)}</td>
+              <td class="num">${fmtMoney(r.capex)}</td>
+              <td class="num">${fmtMoney(r.total_capital_returned)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  if (tab === "filings") {
+    const rows = b.filings || [];
+    if (!rows.length) {
+      body.innerHTML = `<p class="muted">No recent SEC filings available.</p>`;
+      return;
+    }
+    body.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr><th>Filing Date</th><th>Form</th><th>8-K Items</th><th>Event / Description</th><th>Link</th></tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (f) => `
+            <tr>
+              <td>${esc(f.filing_date)}</td>
+              <td><strong>${esc(f.form)}</strong></td>
+              <td>${esc(f.items || "—")}</td>
+              <td>${esc(f.summary)}</td>
+              <td><a class="btn btn-sm btn-ghost" href="${esc(f.sec_url)}" target="_blank" rel="noopener noreferrer">Open</a></td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+    return;
+  }
+
+  if (tab === "insiders") {
+    const insiders = b.insiders || [];
+    const holders = b.major_holders || [];
+    let html = "";
+    if (insiders.length) {
+      html += `
+        <h4>Recent Form 4 Insider Transactions</h4>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Insider</th><th>Role</th><th>Type</th>
+              <th class="num">Shares</th><th class="num">Price</th>
+              <th class="num">Value</th><th>10b5-1</th><th>SEC</th>
             </tr>
-        `;
-        return;
+          </thead>
+          <tbody>
+            ${insiders
+              .map(
+                (t) => `
+              <tr>
+                <td>${esc(t.tx_date)}</td>
+                <td>${esc(t.owner)}</td>
+                <td>${esc(t.role)}</td>
+                <td>${esc(t.type)} (${esc(t.code)})</td>
+                <td class="num">${fmtNum(t.shares)}</td>
+                <td class="num">${t.price != null ? fmtMoney(t.price) : "—"}</td>
+                <td class="num">${fmtMoney(t.value)}</td>
+                <td>${esc(t.is_10b5_1)}</td>
+                <td><a class="btn btn-sm btn-ghost" href="${esc(t.sec_url)}" target="_blank" rel="noopener noreferrer">XML</a></td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>`;
+    } else {
+      html += `<p class="muted">No recent Form 4 XML insider transactions parsed.</p>`;
     }
 
-    filtered.forEach(item => {
-        const tr = document.createElement('tr');
-        
-        // Ticker column
-        const tdTicker = document.createElement('td');
-        tdTicker.className = 'ticker-col';
-        tdTicker.textContent = item.ticker;
-        tr.appendChild(tdTicker);
+    if (holders.length) {
+      html += `
+        <h4 style="margin-top:16px">Schedule 13D / 13G &amp; Form 144 Filings</h4>
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Form</th><th>Category</th><th>Link</th></tr></thead>
+          <tbody>
+            ${holders
+              .map(
+                (h) => `
+              <tr>
+                <td>${esc(h.filing_date)}</td>
+                <td><strong>${esc(h.form)}</strong></td>
+                <td>${esc(h.category)}</td>
+                <td><a class="btn btn-sm btn-ghost" href="${esc(h.sec_url)}" target="_blank" rel="noopener noreferrer">Open</a></td>
+              </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>`;
+    }
+    body.innerHTML = html;
+    return;
+  }
 
-        // Name column
-        const tdName = document.createElement('td');
-        tdName.className = 'company-name';
-        tdName.textContent = item.company;
-        tr.appendChild(tdName);
+  if (tab === "risks") {
+    const ms = b.milestones || [];
+    const rks = b.risks || [];
+    body.innerHTML = `
+      <h4>SEC Risks (8-K Alerts &amp; 10-K Item 1A)</h4>
+      <div class="list-stack">
+        ${rks
+          .map(
+            (r, i) => `
+          <div class="list-item">
+            <small>#${i + 1} • ${esc(r.source)} • ${esc(r.year || "")}</small><br/>
+            ${esc(r.risk)}
+          </div>`
+          )
+          .join("")}
+      </div>
+      <h4 style="margin-top:16px">SEC Milestone Timeline</h4>
+      <div class="list-stack">
+        ${ms
+          .map(
+            (m) => `
+          <div class="list-item">
+            <small>${esc(m.date || m.year)} • ${esc(m.form)}</small><br/>
+            ${esc(m.event)}
+          </div>`
+          )
+          .join("")}
+      </div>`;
+    return;
+  }
 
-        // Sector column
-        const tdSector = document.createElement('td');
-        const spanSector = document.createElement('span');
-        spanSector.className = 'sector-tag';
-        spanSector.textContent = item.sector || 'N/A';
-        tdSector.appendChild(spanSector);
-        tr.appendChild(tdSector);
+  if (tab === "profile") {
+    const p = b.profile || {};
+    const pairs = [
+      ["Ticker", p.ticker],
+      ["SEC Name", p.company],
+      ["Zacks Name", p.zacks_name],
+      ["Exchange", p.exchange],
+      ["Currency", p.currency],
+      ["SEC CIK", p.cik || "Not Mapped"],
+      ["SIC Code", p.sic],
+      ["SIC Industry", p.sic_description],
+      ["Entity Type", p.entity_type],
+      ["Filer Category", p.filer_category],
+      ["Fiscal Year End", p.fiscal_year_end],
+      ["HQ Address", p.address],
+      ["Website", p.website],
+      ["Phone", p.phone],
+    ];
+    body.innerHTML = `
+      <div class="profile-grid">
+        ${pairs
+          .map(
+            ([k, v]) =>
+              `<div class="kv-item"><div class="k">${esc(k)}</div><div class="v">${esc(v || "—")}</div></div>`
+          )
+          .join("")}
+      </div>
+      ${p.description ? `<div class="desc-box"><strong>Zacks Business Profile:</strong><br/>${esc(p.description)}</div>` : ""}`;
+  }
+}
 
-        // Report Action column
-        const tdAction = document.createElement('td');
-        tdAction.style.textAlign = 'center';
-        
-        if (item.compiled) {
-            tdAction.innerHTML = `
-                <a href="/reports/${item.ticker}_Executive_Summary_2025.pdf" class="btn-icon" title="Download Executive Brief (PDF)" download>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                </a>
-            `;
-        } else {
-            tdAction.innerHTML = `
-                <button class="btn-icon disabled" title="PDF Report Not Generated" disabled>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.5;">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="15" y1="9" x2="9" y2="15"></line>
-                        <line x1="9" y1="9" x2="15" y2="15"></line>
-                    </svg>
-                </button>
-            `;
-        }
-        
-        tr.appendChild(tdAction);
-        listingsTableBody.appendChild(tr);
+function wireEvents() {
+  el("searchInput").addEventListener("input", () => {
+    clearTimeout(state.debounceTimer);
+    state.debounceTimer = setTimeout(() => loadListings(1), 220);
+  });
+
+  el("searchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const val = el("searchInput").value.trim().toUpperCase();
+      if (val && /^[A-Z0-9.\-]{1,10}$/.test(val)) {
+        inspectTicker(val);
+      } else {
+        loadListings(1);
+      }
+    }
+  });
+
+  el("exchangeSelect").addEventListener("change", () => loadListings(1));
+  el("countrySelect").addEventListener("change", () => loadListings(1));
+  el("secOnlyToggle").addEventListener("change", () => loadListings(1));
+
+  el("btnPrevPage").addEventListener("click", () => {
+    if (state.page > 1) loadListings(state.page - 1);
+  });
+  el("btnNextPage").addEventListener("click", () => {
+    if (state.page < state.totalPages) loadListings(state.page + 1);
+  });
+
+  el("btnDirectInspect").addEventListener("click", () => {
+    const val = el("searchInput").value.trim() || state.selectedTicker;
+    if (val) inspectTicker(val);
+  });
+
+  el("btnDirectExcel").addEventListener("click", () => {
+    const val = el("searchInput").value.trim() || state.selectedTicker;
+    if (!val) {
+      showToast("Enter or select a ticker first.");
+      return;
+    }
+    triggerExcelDownload(val);
+  });
+
+  el("listingsBody").addEventListener("click", (e) => {
+    const inspectBtn = e.target.closest(".btn-inspect");
+    if (inspectBtn) {
+      inspectTicker(inspectBtn.dataset.ticker);
+      return;
+    }
+    const dlBtn = e.target.closest(".btn-dl");
+    if (dlBtn) {
+      triggerExcelDownload(dlBtn.dataset.ticker);
+      return;
+    }
+  });
+
+  el("inspectorTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".tab");
+    if (!btn) return;
+    state.activeTab = btn.dataset.tab;
+    document.querySelectorAll("#inspectorTabs .tab").forEach((t) => t.classList.toggle("active", t === btn));
+    renderActiveTab();
+  });
+
+  el("btnDownloadInspectorExcel").addEventListener("click", () => {
+    if (!state.selectedTicker) return;
+    const yr = el("excelYearSelect").value;
+    triggerExcelDownload(state.selectedTicker, yr);
+  });
+
+  el("btnSettings").addEventListener("click", () => el("settingsModal").classList.remove("hidden"));
+  el("btnCloseModal").addEventListener("click", () => el("settingsModal").classList.add("hidden"));
+  el("btnSaveUa").addEventListener("click", async () => {
+    const ua = el("uaInput").value.trim();
+    const res = await fetch("/api/settings/user-agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_agent: ua }),
     });
-}
-
-// Actions
-async function startReportGeneration() {
-    try {
-        btnGenerate.setAttribute('disabled', 'true');
-        terminalSection.style.display = 'block';
-        terminalLog.innerHTML = '<div class="log-line log-system">SYSTEM: Commencing pipeline execution. Setting up worker threads...</div>';
-        
-        const res = await fetch('/api/generate', { method: 'POST' });
-        const data = await res.json();
-        
-        if (data.status === 'started') {
-            connectToLogStream();
-            startPollingStatus();
-        } else {
-            addLogLine(`SYSTEM ERROR: ${data.message}`, 'error');
-            btnGenerate.removeAttribute('disabled');
-        }
-    } catch (err) {
-        console.error('Failed to trigger generation:', err);
-        addLogLine('SYSTEM ERROR: Failed to communicate with generation engine.', 'error');
-        btnGenerate.removeAttribute('disabled');
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "Invalid User-Agent");
+      return;
     }
-}
+    el("settingsModal").classList.add("hidden");
+    showToast(`SEC User-Agent updated: ${data.user_agent}`);
+  });
 
-function connectToLogStream() {
-    if (logEventSource) {
-        logEventSource.close();
+  el("zacksUploadInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    showToast("Loading uploaded Zacks CP file into memory...");
+    const res = await fetch("/api/upload-zacks", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(`Upload error: ${data.error || "failed"}`);
+      return;
     }
-    
-    terminalSection.style.display = 'block';
-    logEventSource = new EventSource('/api/stream-logs');
-    
-    logEventSource.onmessage = (e) => {
-        if (e.data === '__EOF__') {
-            logEventSource.close();
-            stopPollingStatus();
-            refreshStatus(); // Final refresh
-            addLogLine('SYSTEM: Build pipeline complete. Server is now idle.', 'system');
-            return;
-        }
-
-        // Determine log level and style accordingly
-        let line = e.data;
-        let type = 'info';
-        
-        if (line.includes('[+]')) {
-            type = 'success';
-        } else if (line.includes('[-]') || line.includes('WARNING')) {
-            type = 'warning';
-        } else if (line.includes('CRITICAL') || line.includes('Failed') || line.includes('Error')) {
-            type = 'error';
-        } else if (line.includes('===') || line.includes('PIPELINE') || line.includes('SYSTEM')) {
-            type = 'system';
-        }
-
-        addLogLine(line, type);
-    };
-
-    logEventSource.onerror = (err) => {
-        console.error('Log stream error:', err);
-        logEventSource.close();
-        refreshStatus();
-    };
+    showToast(`Loaded ${fmtNum(data.loaded)} tickers into memory.`);
+    await loadInfo();
+    await loadListings(1);
+    e.target.value = "";
+  });
 }
 
-function addLogLine(text, type = 'info') {
-    const lineEl = document.createElement('div');
-    lineEl.className = `log-line log-${type}`;
-    lineEl.textContent = text;
-    terminalLog.appendChild(lineEl);
-    
-    // Auto scroll to bottom
-    terminalLog.scrollTop = terminalLog.scrollHeight;
-}
-
-function startPollingStatus() {
-    if (statusPollingInterval) clearInterval(statusPollingInterval);
-    
-    statusPollingInterval = setInterval(() => {
-        refreshStatus();
-    }, 2000);
-}
-
-function stopPollingStatus() {
-    if (statusPollingInterval) {
-        clearInterval(statusPollingInterval);
-        statusPollingInterval = null;
-    }
-}
-
-// Helper CSS Spin transition injection
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-`;
-document.head.appendChild(style);
-
-function renderRisksForYear(year) {
-    const risksList = document.getElementById('res-risks-list');
-    risksList.innerHTML = '';
-    
-    const risks = currentTickerRisks[year] || [];
-    if (risks.length === 0) {
-        risksList.innerHTML = `<li class="risk-item" style="color: var(--text-secondary); text-align: center; width: 100%; padding: 2rem 0; font-weight: 500;">No risk details available for the year ${year}.</li>`;
-        return;
-    }
-    
-    risks.forEach(risk => {
-        const li = document.createElement('li');
-        li.className = 'risk-item';
-        li.innerHTML = `
-            <span class="risk-item-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                    <line x1="12" y1="9" x2="12" y2="13"/>
-                    <line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-            </span>
-            <span class="risk-text">${risk}</span>
-        `;
-        risksList.appendChild(li);
-    });
-}
+document.addEventListener("DOMContentLoaded", async () => {
+  wireEvents();
+  await loadInfo();
+  await loadListings(1);
+});

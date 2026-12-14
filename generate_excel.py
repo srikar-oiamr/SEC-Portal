@@ -1,518 +1,577 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = [
-#     "yfinance",
-#     "pandas",
-#     "requests",
-#     "openpyxl",
-#     "lxml",
-#     "reportlab",
-#     "pypdf",
-# ]
-# ///
-
-import os
 import io
-import requests
-import pandas as pd
-import yfinance as yf
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import time
-import random
+from typing import Any, Dict, List, Optional
 
-# Global requests Session to handle cookies/crumbs and reuse TCP connections
-session = requests.Session()
-session.headers.update({
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-})
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
-import metadata
-import generate_reports
+try:
+    import metadata as legacy_metadata
+except Exception:
+    legacy_metadata = None
+
+NAVY_BANNER_FILL = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+HEADER_FILL = PatternFill(start_color="2F5597", end_color="2F5597", fill_type="solid")
+ZEBRA_FILL = PatternFill(start_color="F2F6F9", end_color="F2F6F9", fill_type="solid")
+WHITE_FILL = PatternFill(start_color="FFFFFF", end_color="FFFFFF", fill_type="solid")
+
+BANNER_FONT = Font(name="Segoe UI", size=14, bold=True, color="FFFFFF")
+HEADER_FONT = Font(name="Segoe UI", size=11, bold=True, color="FFFFFF")
+DATA_FONT = Font(name="Segoe UI", size=10, color="000000")
+
+THIN_BORDER = Border(
+    left=Side(style="thin", color="D9D9D9"),
+    right=Side(style="thin", color="D9D9D9"),
+    top=Side(style="thin", color="D9D9D9"),
+    bottom=Side(style="thin", color="D9D9D9"),
+)
+
+CURRENCY_HEADERS = {
+    "Revenue",
+    "Net Income",
+    "Cash on Hand",
+    "Regional Revenue ($)",
+    "Segment Revenue ($)",
+    "Share Buybacks ($)",
+    "Dividends Paid ($)",
+    "Operating Cash Flow ($)",
+    "CapEx ($)",
+    "Free Cash Flow ($)",
+    "Total Capital Returned ($)",
+    "Total Assets ($)",
+    "Long-Term Debt ($)",
+    "Total Value ($)",
+}
+PRICE_HEADERS = {"Price ($)", "EPS (Diluted)"}
+PERCENT_HEADERS = {
+    "Gross Margin",
+    "Revenue Share (%)",
+    "Segment Margin (%)",
+}
+INTEGER_HEADERS = {
+    "Year",
+    "Risk Number",
+    "Employees",
+    "Shares Repurchased",
+    "Shares",
+    "Shares After",
+}
+CENTER_HEADERS = {"Ticker", "Year", "Risk Number", "Form", "Code", "10b5-1", "Filing Date", "Report Date", "Period End"}
+WRAP_HEADERS = {
+    "Event / Milestone",
+    "Major Risk",
+    "Event / Description",
+    "Value",
+    "Role / Detail",
+    "Insider / Form",
+    "SEC Document URL",
+}
 
 
-def fetch_nasdaq100_list():
-    return generate_reports.fetch_nasdaq100_list()
+def _write_styled_sheet(
+    wb: openpyxl.Workbook,
+    sheet_name: str,
+    headers: List[str],
+    rows: List[List[Any]],
+    banner_title: Optional[str] = None,
+) -> None:
+    ws = wb.create_sheet(title=sheet_name[:31])
+    num_cols = max(1, len(headers))
 
-def process_item(item):
-    ticker = item["ticker"]
-    cache_path = f"data_cache/{ticker}.json"
-    import json
-    if os.path.exists(cache_path):
-        try:
-            with open(cache_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                return data
-        except Exception as e:
-            print(f"Error loading cache for {ticker}: {e}")
-    try:
-        data = generate_reports.extract_financial_data(item["ticker"], item["cleaned_ticker"], item["company"], item["sector"])
-        return data
-    except Exception as e:
-        print(f"Error extracting {item['ticker']}: {e}")
+    # Row 1: Navy banner (exact AAPL format)
+    ws.cell(row=1, column=1, value=banner_title or sheet_name)
+    if num_cols > 1:
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=num_cols)
+    for col_idx in range(1, num_cols + 1):
+        c = ws.cell(row=1, column=col_idx)
+        c.fill = NAVY_BANNER_FILL
+        c.font = BANNER_FONT
+        c.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 35
+
+    # Row 2: Column headers
+    for col_idx, h in enumerate(headers, start=1):
+        c = ws.cell(row=2, column=col_idx, value=h)
+        c.fill = HEADER_FILL
+        c.font = HEADER_FONT
+        c.border = THIN_BORDER
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws.row_dimensions[2].height = 26
+
+    # Rows 3+: Data rows
+    for r_offset, row_vals in enumerate(rows):
+        row_num = 3 + r_offset
+        fill = ZEBRA_FILL if r_offset % 2 == 1 else WHITE_FILL
+        max_lines = 1
+
+        for col_idx, h in enumerate(headers, start=1):
+            val = row_vals[col_idx - 1] if col_idx - 1 < len(row_vals) else None
+            c = ws.cell(row=row_num, column=col_idx, value=val)
+            c.font = DATA_FONT
+            c.fill = fill
+            c.border = THIN_BORDER
+
+            if h in WRAP_HEADERS:
+                c.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+                if isinstance(val, str) and len(val) > 85:
+                    max_lines = max(max_lines, min(8, (len(val) // 75) + 1))
+            elif h in CENTER_HEADERS and isinstance(val, (int, str)):
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            elif isinstance(val, (int, float)) and not isinstance(val, bool):
+                c.alignment = Alignment(horizontal="right", vertical="center")
+            else:
+                c.alignment = Alignment(horizontal="left", vertical="center")
+
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                if h in CURRENCY_HEADERS:
+                    c.number_format = "\\$#,##0"
+                elif h in PRICE_HEADERS:
+                    c.number_format = "\\$#,##0.00"
+                elif h in PERCENT_HEADERS:
+                    c.number_format = '0.0"%"'
+                elif h == "Year" or h == "Risk Number":
+                    c.number_format = "0"
+                elif h in INTEGER_HEADERS:
+                    c.number_format = "#,##0"
+
+        ws.row_dimensions[row_num].height = max(20, max_lines * 15 + 6)
+
+    # Auto-fit columns cleanly
+    for col_idx, h in enumerate(headers, start=1):
+        col_letter = get_column_letter(col_idx)
+        max_len = len(str(h))
+        for r_idx in range(3, 3 + len(rows)):
+            cell_val = ws.cell(row=r_idx, column=col_idx).value
+            if cell_val is not None:
+                s = str(cell_val)
+                if h in WRAP_HEADERS:
+                    max_len = max(max_len, min(len(s), 75))
+                else:
+                    max_len = max(max_len, min(len(s), 44))
+        ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+    ws.freeze_panes = "A3"
+    if rows:
+        ws.auto_filter.ref = f"A2:{get_column_letter(num_cols)}{2 + len(rows)}"
+
+
+def _build_legacy_regional_segment_rows(
+    ticker: str,
+    company: str,
+    history_rows: List[Dict[str, Any]],
+) -> Optional[Dict[str, List[List[Any]]]]:
+    """Use curated custom splits when ticker exists in legacy metadata; otherwise return None."""
+    if legacy_metadata is None:
+        return None
+    custom = getattr(legacy_metadata, "CUSTOM_METADATA", {}).get(ticker.upper())
+    if not custom or not history_rows:
         return None
 
-def main():
-    print("Fetching Nasdaq-100 components...")
-    listings = fetch_nasdaq100_list()
-    
-    # Pre-initialize Yahoo Finance session crumbs sequentially in the main thread
-    print("Pre-initializing Yahoo Finance session cookies/crumbs...")
-    for attempt in range(5):
-        try:
-            dummy = yf.Ticker("AAPL", session=session)
-            _ = dummy.info
-            print("Yahoo Finance session successfully initialized.")
-            break
-        except Exception as e:
-            if attempt < 4:
-                time.sleep(1.0 + attempt * 0.5)
-            else:
-                print(f"Note: Yahoo Finance session initialization deferred: {e}")
-        
-    print(f"Discovered {len(listings)} listings. Downloading financial data...")
+    reg_rows: List[List[Any]] = []
+    seg_rows: List[List[Any]] = []
+    hist_by_year = {r["year"]: r for r in history_rows}
+    custom_reg_hist = custom.get("regional_history", {})
+    custom_seg_hist = custom.get("segment_history", {})
+    base_regions = custom.get("regions", [])
+    base_segments = custom.get("segments", [])
 
-    results = []
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        futures = {executor.submit(process_item, item): item for item in listings}
-        for future in as_completed(futures):
-            res = future.result()
-            if res:
-                ticker = futures[future]["ticker"]
-                res["ticker"] = ticker
-                results.append(res)
-                print(f"  [+] Downloaded data for {ticker}")
+    if not (custom_reg_hist or custom_seg_hist or base_regions or base_segments):
+        return None
 
-    # Build the multi-year rows for Overview, Regions, Segments, and Risks
-    overview_rows = []
-    regions_rows = []
-    segments_rows = []
-    timeline_rows = []
-    risks_rows = []
+    sorted_years = sorted(hist_by_year.keys())
+    reg_keys = sorted(custom_reg_hist.keys()) if custom_reg_hist else []
+    seg_keys = sorted(custom_seg_hist.keys()) if custom_seg_hist else []
 
-    for res in results:
-        ticker = res["ticker"]
-        company_name = res["company_name"]
-        sector = res["sector"]
-        industry = res["industry"]
-        employees = res["employees"]
-        
-        # Sort years descending (latest first)
-        years = sorted(res["years"], key=lambda y: int(y), reverse=True)
-        metrics = res["metrics"]
-        
-        for yr_str in years:
-            year_val = int(yr_str)
-            m = metrics[yr_str]
-            
-            # Get yearly-adjusted segments/regions/risks
-            qual_meta_yr = metadata.get_metadata(
-                ticker, 
-                company_name, 
-                sector, 
-                industry, 
-                year=yr_str
-            )
-            regions_yr = qual_meta_yr.get("regions", [])
-            segments_yr = qual_meta_yr.get("segments", [])
-            risks_yr = qual_meta_yr.get("risks", [])
-            total_rev = m["revenue"]
-            
-            # Find milestone for this specific year
-            milestone = ""
-            for entry in qual_meta_yr.get("timeline", []):
-                if int(entry.get("year")) == year_val:
-                    milestone = entry.get("event", "")
-                    break
-            
-            # Only populate employees for the latest year to avoid estimating historical counts
-            latest_year_in_data = years[0]
-            emp_count = employees if yr_str == latest_year_in_data else None
-            if emp_count == "N/A":
-                emp_count = None
+    for y in sorted_years:
+        rev = hist_by_year[y].get("revenue") or 0
+        if reg_keys:
+            pick_ry = max([k for k in reg_keys if k <= y], default=reg_keys[0])
+            for region, share, trend in custom_reg_hist[pick_ry]:
+                reg_rows.append(
+                    [ticker, company, y, region, share, (rev * (share / 100.0)) if rev else None, trend]
+                )
+        elif base_regions:
+            for item in base_regions:
+                share = item.get("percentage")
+                reg_rows.append(
+                    [
+                        ticker,
+                        company,
+                        y,
+                        item.get("name", ""),
+                        share,
+                        (rev * (share / 100.0)) if (rev and share is not None) else None,
+                        item.get("trend", "Reference Split"),
+                    ]
+                )
 
-            overview_rows.append({
-                "Ticker": ticker,
-                "Company Name": company_name,
-                "Sector": sector,
-                "Industry": industry,
-                "Employees": emp_count,
-                "Year": year_val,
-                "Revenue ($)": total_rev,
-                "Net Income ($)": m["net_profit"],
-                "Gross Margin (%)": m["gross_margin"],
-                "Cash on Hand ($)": m["cash"],
-            })
+        if seg_keys:
+            pick_sy = max([k for k in seg_keys if k <= y], default=seg_keys[0])
+            for segment, share, margin in custom_seg_hist[pick_sy]:
+                seg_rows.append(
+                    [ticker, company, y, segment, share, (rev * (share / 100.0)) if rev else None, margin]
+                )
+        elif base_segments:
+            for item in base_segments:
+                share = item.get("percentage")
+                seg_rows.append(
+                    [
+                        ticker,
+                        company,
+                        y,
+                        item.get("name", ""),
+                        share,
+                        (rev * (share / 100.0)) if (rev and share is not None) else None,
+                        item.get("margin"),
+                    ]
+                )
 
-            # Populate regional breakdown sheet data
-            for r in regions_yr:
-                reg_rev = total_rev * (r["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
-                regions_rows.append({
-                    "Ticker": ticker,
-                    "Company Name": company_name,
-                    "Year": year_val,
-                    "Region": r["name"],
-                    "Revenue Share (%)": r["percentage"],
-                    "Regional Revenue ($)": reg_rev,
-                    "Trend": r["trend"]
-                })
+    return {"regional": reg_rows, "segment": seg_rows}
 
-            # Populate segment breakdown sheet data
-            for s in segments_yr:
-                seg_rev = total_rev * (s["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
-                segments_rows.append({
-                    "Ticker": ticker,
-                    "Company Name": company_name,
-                    "Year": year_val,
-                    "Segment": s["name"],
-                    "Revenue Share (%)": s["percentage"],
-                    "Segment Revenue ($)": seg_rev,
-                    "Segment Margin (%)": s["margin"]
-                })
 
-            # Populate milestone timeline sheet data (2001 - 2025)
-            if 2001 <= year_val <= 2025:
-                timeline_rows.append({
-                    "Ticker": ticker,
-                    "Company Name": company_name,
-                    "Year": year_val,
-                    "Event / Milestone": milestone
-                })
+def generate_sec_excel_bytes(
+    bundle: Dict[str, Any],
+    target_year: Optional[str] = None,
+) -> io.BytesIO:
+    """
+    Build a styled 9-sheet SEC Portal workbook in memory (io.BytesIO) with ZERO disk writes.
+    Preserves exact 5 core sheets first:
+      1. Financial History
+      2. Regional Breakdown
+      3. Segment Breakdown
+      4. Milestone Timeline
+      5. Major Risks
+    Followed by SEC Portal sheets:
+      6. Company Profile
+      7. Share Buybacks & Capital
+      8. SEC Filings & 8-K Events
+      9. Insiders & Major Holders
+    """
+    wb = openpyxl.Workbook()
+    # Remove default sheet once populated
+    default_ws = wb.active
 
-            # Populate major risks sheet data
-            for idx, r in enumerate(risks_yr):
-                risks_rows.append({
-                    "Ticker": ticker,
-                    "Company Name": company_name,
-                    "Year": year_val,
-                    "Risk Number": idx + 1,
-                    "Major Risk": r
-                })
+    ticker = bundle["ticker"]
+    company = bundle["company"]
+    profile = bundle.get("profile", {})
+    history = list(bundle.get("financial_history", []))
+    buybacks = list(bundle.get("buybacks", []))
+    filings = list(bundle.get("filings", []))
+    milestones = list(bundle.get("milestones", []))
+    risks = list(bundle.get("risks", []))
+    insiders = list(bundle.get("insiders", []))
+    major_holders = list(bundle.get("major_holders", []))
 
-    df = pd.DataFrame(overview_rows)
-    df_regions = pd.DataFrame(regions_rows)
-    df_segments = pd.DataFrame(segments_rows)
-    df_timeline = pd.DataFrame(timeline_rows)
-    df_risks = pd.DataFrame(risks_rows)
+    year_filter: Optional[int] = None
+    if target_year and str(target_year).strip().isdigit():
+        year_filter = int(str(target_year).strip())
 
-    # Sort dataframes alphabetically by Ticker, then chronologically descending by Year
-    df = df.sort_values(by=["Ticker", "Year"], ascending=[True, False])
-    df_regions = df_regions.sort_values(by=["Ticker", "Year", "Region"], ascending=[True, False, True])
-    df_segments = df_segments.sort_values(by=["Ticker", "Year", "Segment"], ascending=[True, False, True])
-    df_timeline = df_timeline.sort_values(by=["Ticker", "Year"], ascending=[True, False])
-    df_risks = df_risks.sort_values(by=["Ticker", "Year", "Risk Number"], ascending=[True, False, True])
+    # Sort ascending by Year in Sheet 1 to match AAPL_Financial_History_2025.xlsx format
+    history_asc = sorted(history, key=lambda r: r["year"])
+    if year_filter is not None:
+        filtered = [r for r in history_asc if r["year"] == year_filter]
+        if filtered:
+            history_asc = filtered
 
-    # Save to Excel (multi-sheet)
-    excel_path = "nasdaq100_financials_2025.xlsx"
-    with pd.ExcelWriter(excel_path) as writer:
-        df.to_excel(writer, sheet_name="Overview", index=False)
-        df_regions.to_excel(writer, sheet_name="Regional Breakdown", index=False)
-        df_segments.to_excel(writer, sheet_name="Segment Breakdown", index=False)
-        df_timeline.to_excel(writer, sheet_name="Milestone Timeline", index=False)
-        df_risks.to_excel(writer, sheet_name="Major Risks", index=False)
-    
-    # Visual styling
-    style_excel_file(excel_path)
-    
-    print("==================================================")
-    print(f"Excel spreadsheet successfully generated!")
-    print(f"Saved at: {os.path.abspath(excel_path)}")
-    print("==================================================")
+    # 1. Financial History (exact AAPL columns)
+    fin_headers = [
+        "Ticker",
+        "Company Name",
+        "Sector",
+        "Industry",
+        "Employees",
+        "Revenue",
+        "Net Income",
+        "Gross Margin",
+        "Cash on Hand",
+        "Year",
+    ]
+    fin_rows: List[List[Any]] = []
+    for r in history_asc:
+        fin_rows.append(
+            [
+                ticker,
+                company,
+                r.get("sector") or profile.get("sector", ""),
+                r.get("industry") or profile.get("industry", ""),
+                r.get("employees"),
+                r.get("revenue"),
+                r.get("net_income"),
+                r.get("gross_margin"),
+                r.get("cash"),
+                r.get("year"),
+            ]
+        )
+    if not fin_rows:
+        fin_rows.append(
+            [
+                ticker,
+                company,
+                profile.get("sector", ""),
+                profile.get("industry", ""),
+                None,
+                None,
+                None,
+                None,
+                None,
+                year_filter or "",
+            ]
+        )
+    _write_styled_sheet(wb, "Financial History", fin_headers, fin_rows, "Financial History")
 
-def style_excel_file(excel_path):
-    import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-    from openpyxl.utils import get_column_letter
+    # 2 & 3. Regional Breakdown & Segment Breakdown (exact columns)
+    reg_headers = [
+        "Ticker",
+        "Company Name",
+        "Year",
+        "Region",
+        "Revenue Share (%)",
+        "Regional Revenue ($)",
+        "Trend",
+    ]
+    seg_headers = [
+        "Ticker",
+        "Company Name",
+        "Year",
+        "Segment",
+        "Revenue Share (%)",
+        "Segment Revenue ($)",
+        "Segment Margin (%)",
+    ]
 
-    if not os.path.exists(excel_path):
-        return
+    latest_year = history_asc[-1]["year"] if history_asc else (year_filter or "")
+    legacy_splits = _build_legacy_regional_segment_rows(ticker, company, history_asc)
 
-    wb = openpyxl.load_workbook(excel_path)
-    
-    # Visual Design System
-    banner_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid") # Dark steel blue banner
-    banner_font = Font(name="Segoe UI", size=14, bold=True, color="FFFFFF")
-    
-    header_fill = PatternFill(start_color="2F5597", end_color="2F5597", fill_type="solid") # Steel blue for table headers
-    header_font = Font(name="Segoe UI", size=11, bold=True, color="FFFFFF")
-    
-    zebra_fill = PatternFill(start_color="F2F6F9", end_color="F2F6F9", fill_type="solid")
-    white_fill = PatternFill(start_color="FFFFFF", end_color="FFFFFF", fill_type="solid")
-    
-    data_font = Font(name="Segoe UI", size=10)
-    
-    thin_border = Border(
-        left=Side(style='thin', color='D9D9D9'),
-        right=Side(style='thin', color='D9D9D9'),
-        top=Side(style='thin', color='D9D9D9'),
-        bottom=Side(style='thin', color='D9D9D9')
+    if legacy_splits and legacy_splits["regional"]:
+        reg_rows = legacy_splits["regional"]
+    else:
+        reg_rows = [
+            [
+                ticker,
+                company,
+                latest_year,
+                "Not segmented in SEC companyfacts XBRL (see 10-K/20-F footnote)",
+                None,
+                None,
+                "SEC 10-K Note",
+            ]
+        ]
+
+    if legacy_splits and legacy_splits["segment"]:
+        seg_rows = legacy_splits["segment"]
+    else:
+        seg_rows = [
+            [
+                ticker,
+                company,
+                latest_year,
+                "Not segmented in SEC companyfacts XBRL (see 10-K/20-F footnote)",
+                None,
+                None,
+                None,
+            ]
+        ]
+
+    _write_styled_sheet(wb, "Regional Breakdown", reg_headers, reg_rows, "Regional Breakdown")
+    _write_styled_sheet(wb, "Segment Breakdown", seg_headers, seg_rows, "Segment Breakdown")
+
+    # 4. Milestone Timeline (exact columns, sourced from SEC filings / 8-K events)
+    ms_headers = ["Ticker", "Company Name", "Year", "Event / Milestone"]
+    ms_rows: List[List[Any]] = []
+    for m in sorted(milestones, key=lambda x: (x.get("year") or 0, x.get("date") or "")):
+        if year_filter is not None and m.get("year") and m.get("year") != year_filter:
+            continue
+        ms_rows.append([ticker, company, m.get("year") or "", m.get("event", "")])
+    if not ms_rows:
+        ms_rows.append([ticker, company, latest_year, "No SEC filing milestones available."])
+    _write_styled_sheet(wb, "Milestone Timeline", ms_headers, ms_rows, "Milestone Timeline")
+
+    # 5. Major Risks (exact columns, sourced from SEC 8-K alerts + 10-K Item 1A)
+    risk_headers = ["Ticker", "Company Name", "Year", "Risk Number", "Major Risk"]
+    risk_rows_excel: List[List[Any]] = []
+    for idx, rk in enumerate(risks, start=1):
+        txt = rk.get("risk", "")
+        src = rk.get("source", "")
+        full_txt = f"[{src}] {txt}" if src and not txt.startswith("[") else txt
+        risk_rows_excel.append([ticker, company, rk.get("year") or latest_year, idx, full_txt])
+    if not risk_rows_excel:
+        risk_rows_excel.append([ticker, company, latest_year, 1, "No SEC risk disclosures parsed."])
+    _write_styled_sheet(wb, "Major Risks", risk_headers, risk_rows_excel, "Major Risks")
+
+    # 6. Company Profile (Zacks CP + SEC Master Metadata)
+    prof_headers = ["Field", "Value"]
+    prof_rows = [
+        ["Ticker", profile.get("ticker", ticker)],
+        ["Company Name (SEC)", profile.get("company", company)],
+        ["Company Name (Zacks CP)", profile.get("zacks_name", "")],
+        ["Exchange", profile.get("exchange", "")],
+        ["Currency", profile.get("currency", "")],
+        ["SEC CIK", profile.get("cik", "") or "Not mapped in SEC"],
+        ["SIC Code", profile.get("sic", "")],
+        ["SIC Industry", profile.get("sic_description", "")],
+        ["Sector", profile.get("sector", "")],
+        ["Entity Type", profile.get("entity_type", "")],
+        ["Filer Category", profile.get("filer_category", "")],
+        ["Fiscal Year End", profile.get("fiscal_year_end", "")],
+        ["State / Country", profile.get("state_of_inc", "")],
+        ["HQ Address (Zacks CP)", profile.get("address", "")],
+        ["SEC Business Address", profile.get("sec_business_address", "")],
+        ["Website", profile.get("website", "")],
+        ["Phone", profile.get("phone", "")],
+        ["Former Names", "; ".join(profile.get("former_names", []))],
+        ["SEC EDGAR URL", profile.get("edgar_url", "")],
+        ["Business Description", profile.get("description", "")],
+    ]
+    _write_styled_sheet(
+        wb,
+        "Company Profile",
+        prof_headers,
+        prof_rows,
+        f"{ticker} - Company Profile (SEC + Zacks CP)",
     )
-    
-    for sheet_name in wb.sheetnames:
-        ws = wb[sheet_name]
-        # Force grid lines to be visible in Excel
-        ws.sheet_view.showGridLines = True
-        
-        # 1. Extract headers from row 1 before inserting the banner
-        headers = [cell.value for cell in ws[1]]
-        num_cols = ws.max_column
-        
-        # 2. Insert new row at row 1
-        ws.insert_rows(1, 1)
-        
-        # 3. Merge and style title banner in Row 1
-        ws.row_dimensions[1].height = 35
-        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=num_cols)
-        for col_idx in range(1, num_cols + 1):
-            cell = ws.cell(row=1, column=col_idx)
-            cell.fill = banner_fill
-            
-        top_cell = ws.cell(row=1, column=1)
-        top_cell.value = ws.title
-        top_cell.font = banner_font
-        top_cell.alignment = Alignment(horizontal="center", vertical="center")
-        
-        # 4. Style Header Row (now Row 2)
-        ws.row_dimensions[2].height = 26
-        for cell in ws[2]:
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            cell.border = thin_border
-            
-        # 5. Style Data Rows (now Row 3 onwards) - for all sheets
-        num_rows = ws.max_row
-        header_lowers = [str(h).lower() if h else "" for h in headers]
-        col_widths = [0] * num_cols
-        
-        for row_idx in range(3, num_rows + 1):
-            max_lines = 1
-            is_zebra = (row_idx % 2 == 1)
-            row_fill = zebra_fill if is_zebra else white_fill
-            
-            for col_idx, cell in enumerate(ws[row_idx], 1):
-                header_lower = header_lowers[col_idx - 1]
-                val = cell.value
-                
-                # Apply custom cell styling (fonts, borders, fills) to all sheets
-                cell.font = data_font
-                cell.fill = row_fill
-                cell.border = thin_border
-                
-                wrap = False
-                val_str = ""
-                if val is not None:
-                    val_str = str(val)
-                    lines_count = len(val_str.split('\n'))
-                    if "breakdown" in header_lower or "milestone" in header_lower or "timeline" in header_lower or "risk" in header_lower or len(val_str) > 35:
-                        wrap = True
-                        estimated_wrap_lines = sum((len(line) // 35) + 1 for line in val_str.split('\n'))
-                        lines_count = max(lines_count, estimated_wrap_lines)
-                    if lines_count > max_lines:
-                        max_lines = lines_count
-                
-                # Alignments and number formats
-                if "ticker" in header_lower or "symbol" in header_lower:
-                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=wrap)
-                elif "year" in header_lower:
-                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=wrap)
-                    cell.number_format = '0'
-                elif "growth" in header_lower or "margin" in header_lower or "share" in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
-                    if val is not None and isinstance(val, (int, float)):
-                        cell.number_format = '0.0"%"'
-                elif ("revenue" in header_lower or "income" in header_lower or "profit" in header_lower or "cash" in header_lower) and "breakdown" not in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
-                    if val is not None and isinstance(val, (int, float)):
-                        cell.number_format = '$#,##0'
-                elif "employees" in header_lower:
-                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=wrap)
-                    if val is not None and isinstance(val, (int, float)):
-                        cell.number_format = '#,##0'
-                else:
-                    cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=wrap)
-                
-                # Track max length for column width adjustment
-                formatted_val_str = ""
-                if val is not None:
-                    if ("revenue" in header_lower or "income" in header_lower or "profit" in header_lower or "cash" in header_lower) and "breakdown" not in header_lower:
-                        if isinstance(val, (int, float)):
-                            formatted_val_str = f"${val:,.0f}"
-                        else:
-                            formatted_val_str = val_str
-                    elif "growth" in header_lower or "margin" in header_lower or "share" in header_lower:
-                        if isinstance(val, (int, float)):
-                            formatted_val_str = f"{val:.1f}%"
-                        else:
-                            formatted_val_str = val_str
-                    else:
-                        formatted_val_str = val_str
-                
-                cell_max_line_len = max([len(line) for line in formatted_val_str.split('\n')]) if formatted_val_str else 0
-                if cell_max_line_len > col_widths[col_idx - 1]:
-                    col_widths[col_idx - 1] = cell_max_line_len
-            
-            # Set dynamic row height based on max lines in the row
-            ws.row_dimensions[row_idx].height = max(20, max_lines * 15)
-                    
-        # 6. Apply column widths directly from pre-computed values
-        for col_idx in range(1, num_cols + 1):
-            col_letter = get_column_letter(col_idx)
-            header_lower = header_lowers[col_idx - 1]
-            max_len = col_widths[col_idx - 1]
-            if "breakdown" in header_lower or "milestone" in header_lower or "timeline" in header_lower or "event" in header_lower or "risk" in header_lower:
-                ws.column_dimensions[col_letter].width = min(max(max_len + 4, 12), 60)
-            else:
-                ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
-            
-    wb.save(excel_path)
 
+    # 7. Share Buybacks & Capital (SEC XBRL Cash Flow & Capital Return)
+    bb_headers = [
+        "Ticker",
+        "Company Name",
+        "Year",
+        "Period End",
+        "Form",
+        "Share Buybacks ($)",
+        "Shares Repurchased",
+        "Dividends Paid ($)",
+        "Operating Cash Flow ($)",
+        "CapEx ($)",
+        "Free Cash Flow ($)",
+        "Total Capital Returned ($)",
+    ]
+    buybacks_asc = sorted(buybacks, key=lambda r: r["year"])
+    bb_rows: List[List[Any]] = [
+        [
+            ticker,
+            company,
+            r["year"],
+            r.get("period_end", ""),
+            r.get("form", ""),
+            r.get("buybacks_usd"),
+            r.get("buybacks_shares"),
+            r.get("dividends_usd"),
+            r.get("operating_cash_flow"),
+            r.get("capex"),
+            r.get("free_cash_flow"),
+            r.get("total_capital_returned"),
+        ]
+        for r in buybacks_asc
+    ]
+    if not bb_rows:
+        bb_rows.append([ticker, company, latest_year, "", "", None, None, None, None, None, None, None])
+    _write_styled_sheet(
+        wb,
+        "Share Buybacks & Capital",
+        bb_headers,
+        bb_rows,
+        f"{ticker} - Share Buybacks & Capital Return",
+    )
 
-def generate_ticker_excel(ticker, data, output_path, target_year=None):
-    """
-    Generates a dedicated Excel file for a single ticker with years from 2001 to 2026 (or filtered by target_year).
-    """
-    # Retrieve qualitative metadata dynamically
-    import metadata
-    
-    # Identify the latest year in data["years"] (sorted descending, so index 0 is the latest)
-    latest_year = data["years"][0] if data.get("years") else None
+    # 8. SEC Filings & 8-K Events
+    fil_headers = [
+        "Ticker",
+        "Filing Date",
+        "Report Date",
+        "Form",
+        "8-K Items",
+        "Event / Description",
+        "Accession Number",
+        "SEC Document URL",
+    ]
+    fil_rows: List[List[Any]] = [
+        [
+            ticker,
+            f.get("filing_date", ""),
+            f.get("report_date", ""),
+            f.get("form", ""),
+            f.get("items", ""),
+            f.get("summary", ""),
+            f.get("accession_number", ""),
+            f.get("sec_url", ""),
+        ]
+        for f in filings
+    ]
+    if not fil_rows:
+        fil_rows.append([ticker, "", "", "N/A", "", "No SEC filings found for this ticker.", "", profile.get("edgar_url", "")])
+    _write_styled_sheet(
+        wb,
+        "SEC Filings & 8-K Events",
+        fil_headers,
+        fil_rows,
+        f"{ticker} - SEC Filings & 8-K Events",
+    )
 
-    rows = []
-    # data["years"] is in descending order, we sort it chronologically for Excel time-series
-    for yr in sorted(data["years"]):
-        if target_year and int(yr) > int(target_year):
-            continue
-        m = data["metrics"][yr]
-        
-        # Get yearly-adjusted segments/regions
-        qual_meta_yr = metadata.get_metadata(
-            ticker, 
-            data.get("company_name"), 
-            data.get("sector"), 
-            data.get("industry"), 
-            year=str(yr)
+    # 9. Insiders & Major Holders (Form 4 + Schedule 13D/13G + Form 144)
+    ins_headers = [
+        "Ticker",
+        "Filing Date",
+        "Transaction / Category",
+        "Insider / Form",
+        "Role / Detail",
+        "Code",
+        "Shares",
+        "Price ($)",
+        "Total Value ($)",
+        "Shares After",
+        "10b5-1",
+        "SEC Document URL",
+    ]
+    ins_rows: List[List[Any]] = []
+    for tx in insiders:
+        ins_rows.append(
+            [
+                ticker,
+                tx.get("tx_date") or tx.get("filing_date", ""),
+                tx.get("type", ""),
+                tx.get("owner", ""),
+                tx.get("role", ""),
+                tx.get("code", ""),
+                tx.get("shares"),
+                tx.get("price"),
+                tx.get("value"),
+                tx.get("shares_after"),
+                tx.get("is_10b5_1", ""),
+                tx.get("sec_url", ""),
+            ]
         )
-        regions_yr = qual_meta_yr.get("regions", [])
-        segments_yr = qual_meta_yr.get("segments", [])
-        
-        # Only populate employees for the latest year to avoid estimating historical employee counts
-        if str(yr) != str(latest_year):
-            emp_count = None
-        else:
-            emp_count = m.get("employees")
-            if emp_count is None or emp_count == "N/A":
-                emp_count = data.get("employees")
-            if emp_count == "N/A":
-                emp_count = None
-            
-        total_rev = m["revenue"]
-        
-        rows.append({
-            "Ticker": ticker,
-            "Company Name": data.get("company_name", ""),
-            "Sector": data.get("sector", ""),
-            "Industry": data.get("industry", ""),
-            "Employees": emp_count,
-            "Revenue": total_rev,
-            "Net Income": m["net_profit"],
-            "Gross Margin": m["gross_margin"],
-            "Cash on Hand": m["cash"],
-            "Year": int(yr),
-        })
-    df = pd.DataFrame(rows)
-    
-    # Regional breakdown sheet (chronological for every year)
-    regions_rows = []
-    # Segment breakdown sheet (chronological for every year)
-    segments_rows = []
-    # Timeline sheet (chronological for every year from 2001 to 2025)
-    timeline_rows = []
-    # Risks breakdown sheet (chronological for every year)
-    risks_rows = []
-    
-    for yr in sorted(data["years"]):
-        if target_year and int(yr) > int(target_year):
-            continue
-        m = data["metrics"][yr]
-        year_val = int(yr)
-        total_rev = m["revenue"]
-        
-        # Get yearly-adjusted segments/regions/risks
-        qual_meta_yr = metadata.get_metadata(
-            ticker, 
-            data.get("company_name"), 
-            data.get("sector"), 
-            data.get("industry"), 
-            year=str(yr)
+    for mh in major_holders:
+        ins_rows.append(
+            [
+                ticker,
+                mh.get("filing_date", ""),
+                mh.get("category", ""),
+                mh.get("form", ""),
+                mh.get("summary", ""),
+                mh.get("form", ""),
+                None,
+                None,
+                None,
+                None,
+                "",
+                mh.get("sec_url", ""),
+            ]
         )
-        regions_yr = qual_meta_yr.get("regions", [])
-        segments_yr = qual_meta_yr.get("segments", [])
-        risks_yr = qual_meta_yr.get("risks", [])
-        
-        for r in regions_yr:
-            reg_rev = total_rev * (r["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
-            regions_rows.append({
-                "Ticker": ticker,
-                "Company Name": data.get("company_name", ""),
-                "Year": year_val,
-                "Region": r["name"],
-                "Revenue Share (%)": r["percentage"],
-                "Regional Revenue ($)": reg_rev,
-                "Trend": r["trend"]
-            })
-            
-        for s in segments_yr:
-            seg_rev = total_rev * (s["percentage"] / 100.0) if total_rev not in ["N/A", None] else None
-            segments_rows.append({
-                "Ticker": ticker,
-                "Company Name": data.get("company_name", ""),
-                "Year": year_val,
-                "Segment": s["name"],
-                "Revenue Share (%)": s["percentage"],
-                "Segment Revenue ($)": seg_rev,
-                "Segment Margin (%)": s["margin"]
-            })
-            
-        if 2001 <= year_val <= 2025:
-            milestone_val = ""
-            for entry in qual_meta_yr.get("timeline", []):
-                if int(entry.get("year")) == year_val:
-                    milestone_val = entry.get("event", "")
-                    break
-            timeline_rows.append({
-                "Ticker": ticker,
-                "Company Name": data.get("company_name", ""),
-                "Year": year_val,
-                "Event / Milestone": milestone_val
-            })
-            
-        for idx, r in enumerate(risks_yr):
-            risks_rows.append({
-                "Ticker": ticker,
-                "Company Name": data.get("company_name", ""),
-                "Year": year_val,
-                "Risk Number": idx + 1,
-                "Major Risk": r
-            })
-            
-    df_regions = pd.DataFrame(regions_rows)
-    df_segments = pd.DataFrame(segments_rows)
-    df_timeline = pd.DataFrame(timeline_rows)
-    df_risks = pd.DataFrame(risks_rows)
-    
-    with pd.ExcelWriter(output_path) as writer:
-        df.to_excel(writer, sheet_name="Financial History", index=False)
-        if not df_regions.empty:
-            df_regions.to_excel(writer, sheet_name="Regional Breakdown", index=False)
-        if not df_segments.empty:
-            df_segments.to_excel(writer, sheet_name="Segment Breakdown", index=False)
-        if not df_timeline.empty:
-            df_timeline.to_excel(writer, sheet_name="Milestone Timeline", index=False)
-        if not df_risks.empty:
-            df_risks.to_excel(writer, sheet_name="Major Risks", index=False)
-            
-    # Apply beautiful formatting to the generated ticker sheet
-    style_excel_file(output_path)
+    if not ins_rows:
+        ins_rows.append([ticker, "", "SEC Note", "", "No recent Form 4 / 13D / 13G / 144 filings found.", "", None, None, None, None, "", profile.get("edgar_url", "")])
+    _write_styled_sheet(
+        wb,
+        "Insiders & Major Holders",
+        ins_headers,
+        ins_rows,
+        f"{ticker} - Form 4 Insiders & 13D/13G/144",
+    )
 
-if __name__ == "__main__":
-    main()
+    # Remove initial empty sheet created by Workbook()
+    if default_ws in wb.worksheets and len(wb.worksheets) > 1:
+        wb.remove(default_ws)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf

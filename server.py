@@ -1,418 +1,177 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = [
-#     "flask",
-#     "pandas",
-#     "yfinance",
-#     "reportlab",
-#     "requests",
-#     "pypdf",
-#     "lxml",
-#     "openpyxl",
-# ]
-# ///
-
 import os
-import sys
-import time
-import socket
-import subprocess
 import threading
-import queue
-from flask import Flask, jsonify, send_from_directory, Response, abort, request
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
-app = Flask(__name__, static_folder='static', static_url_path='/static')
+import generate_excel
+import sec_client
+import zacks_loader
 
-# Application variables
-listings_cache = []
-pipeline_status = "idle"  # idle, running, success, failed
-log_queue = queue.Queue()
-log_history = []
-process_lock = threading.Lock()
-current_process = None
+app = Flask(__name__, static_folder="static", static_url_path="")
 
-# Get local LAN IP address
-def get_local_ip():
+SEC = sec_client.SECClient()
+
+
+def _warm_caches_async() -> None:
+    """Load Zacks CP and SEC CIK ticker map into memory in the background on boot."""
     try:
-        # Connects to external IP to determine default routing interface
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except Exception:
-        return "127.0.0.1"
-
-LOCAL_IP = get_local_ip()
-PORT = int(os.environ.get("PORT", 5000))
-
-# Cache listings on startup
-def load_listings():
-    global listings_cache
-    print("Pre-fetching Nasdaq-100 constituents list from Wikipedia...")
-    try:
-        # Import dynamically from generate_reports.py
-        import generate_reports
-        listings = generate_reports.fetch_nasdaq100_list()
-        if listings:
-            listings_cache = listings
-            print(f"Loaded {len(listings_cache)} listings into memory cache.")
-        else:
-            raise ValueError("No listings returned.")
-    except Exception as e:
-        print(f"Error pre-fetching listings: {e}")
-        # Fallback empty list
-        listings_cache = []
-
-# Subprocess worker thread that runs generate_reports.py and logs output
-def run_pipeline():
-    global pipeline_status, current_process, log_history
-    
-    with process_lock:
-        pipeline_status = "running"
-        log_history = []
-        # Clear log queue
-        while not log_queue.empty():
-            try:
-                log_queue.get_nowait()
-            except queue.Empty:
-                break
-                
-    def add_log(msg):
-        log_history.append(msg)
-        log_queue.put(msg)
-
-    add_log(f"SYSTEM: Initiating report generation pipeline process.")
-    
-    try:
-        # Run generate_reports.py as a subprocess using same python executable
-        cmd = [sys.executable, "generate_reports.py"]
-        
-        # Start subprocess with environment that prevents buffering
-        env = os.environ.copy()
-        env["PYTHONUNBUFFERED"] = "1"
-        
-        current_process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-            env=env,
-            cwd=os.path.dirname(os.path.abspath(__file__))
-        )
-        
-        # Read stdout line-by-line in real-time
-        for line in iter(current_process.stdout.readline, ''):
-            clean_line = line.strip('\r\n')
-            if clean_line:
-                add_log(clean_line)
-                
-        current_process.stdout.close()
-        return_code = current_process.wait()
-        
-        if return_code == 0:
-            add_log("SYSTEM: PDF reports generated successfully. Initiating Excel spreadsheet generation...")
-            cmd_excel = [sys.executable, "generate_excel.py"]
-            current_process = subprocess.Popen(
-                cmd_excel,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                env=env,
-                cwd=os.path.dirname(os.path.abspath(__file__))
-            )
-            for line in iter(current_process.stdout.readline, ''):
-                clean_line = line.strip('\r\n')
-                if clean_line:
-                    add_log(clean_line)
-            current_process.stdout.close()
-            return_code = current_process.wait()
-            
-        if return_code == 0:
-            add_log("SYSTEM: PDF & Excel generation completed successfully. Refreshing SQLite database...")
-            cmd_db = [sys.executable, "import_to_db.py"]
-            current_process = subprocess.Popen(
-                cmd_db,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                env=env,
-                cwd=os.path.dirname(os.path.abspath(__file__))
-            )
-            for line in iter(current_process.stdout.readline, ''):
-                clean_line = line.strip('\r\n')
-                if clean_line:
-                    add_log(clean_line)
-            current_process.stdout.close()
-            return_code = current_process.wait()
-            
-        if return_code == 0:
-            add_log("SYSTEM: SQLite database updated. Refreshing MS SQL Server database...")
-            cmd_mssql = ["uv", "run", "--with", "pyodbc", "import_to_mssql.py"]
-            current_process = subprocess.Popen(
-                cmd_mssql,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                env=env,
-                cwd=os.path.dirname(os.path.abspath(__file__))
-            )
-            for line in iter(current_process.stdout.readline, ''):
-                clean_line = line.strip('\r\n')
-                if clean_line:
-                    add_log(clean_line)
-            current_process.stdout.close()
-            return_code = current_process.wait()
-        
-        with process_lock:
-            if return_code == 0:
-                pipeline_status = "success"
-                add_log("SYSTEM: PDF, Excel, SQLite, and MS SQL Server database pipeline completed successfully!")
-            else:
-                pipeline_status = "failed"
-                add_log(f"SYSTEM ERROR: Pipeline process exited with code {return_code}")
-                
-    except Exception as e:
-        with process_lock:
-            pipeline_status = "failed"
-        add_log(f"SYSTEM CRITICAL ERROR: {str(e)}")
-    finally:
-        # Put EOF marker in the log queue to notify streaming clients
-        log_queue.put("__EOF__")
-        current_process = None
-
-# -------------------------------------------------------------------------
-# Static & SPA Frontend routes
-# -------------------------------------------------------------------------
-@app.route('/')
-def index():
-    return send_from_directory('static', 'index.html')
-
-def get_tunnel_url():
-    try:
-        brain_dir = r"C:\Users\Srikar Atluri\.gemini\antigravity-ide\brain\50b0265d-f30c-4884-9281-25d8bd884239\.system_generated\tasks"
-        if os.path.exists(brain_dir):
-            for f in os.listdir(brain_dir):
-                if f.endswith(".log"):
-                    path = os.path.join(brain_dir, f)
-                    with open(path, 'r', encoding='utf-8', errors='ignore') as file:
-                        lines = file.readlines()
-                        for line in reversed(lines):
-                            if "https://" in line:
-                                if "tunneled with tls termination" in line or "your url is:" in line:
-                                    parts = line.split("https://")
-                                    if len(parts) > 1:
-                                        return "https://" + parts[1].split()[0].strip()
+        zacks_loader.load_zacks_universe()
     except Exception:
         pass
-    return None
+    try:
+        SEC.get_cik_map()
+    except Exception:
+        pass
 
-@app.route('/api/info')
+
+threading.Thread(target=_warm_caches_async, daemon=True).start()
+
+
+def _resolve_zacks_record(symbol: str):
+    cleaned = (symbol or "").strip().upper()
+    if not cleaned:
+        abort(400, description="Ticker symbol is required.")
+    rec = zacks_loader.get_zacks_ticker(cleaned)
+    return cleaned, rec
+
+
+@app.route("/")
+def index():
+    return send_from_directory(app.static_folder, "index.html")
+
+
+@app.route("/api/info")
 def api_info():
-    tunnel = get_tunnel_url()
-    return jsonify({
-        "local_ip": LOCAL_IP,
-        "local_url": tunnel if tunnel else f"http://{LOCAL_IP}:{PORT}"
-    })
+    facets = zacks_loader.get_facets()
+    cik_ready = False
+    sec_mapped_count = 0
+    try:
+        cik_map = SEC.get_cik_map()
+        cik_ready = True
+        records = zacks_loader.load_zacks_universe()
+        sec_mapped_count = sum(1 for r in records if SEC.lookup_cik(r["ticker"]) is not None)
+    except Exception:
+        cik_ready = False
 
-@app.route('/api/listings')
+    return jsonify(
+        {
+            "universe_total": facets["total"],
+            "sec_mapped_total": sec_mapped_count,
+            "sec_cik_ready": cik_ready,
+            "exchanges": facets["exchanges"],
+            "countries": facets["countries"],
+            "user_agent": SEC.user_agent,
+            "cache": SEC._bundle_cache.stats(),
+            "local_storage_mode": "disabled (direct memory stream)",
+        }
+    )
+
+
+@app.route("/api/listings")
 def api_listings():
-    # If cache is empty (e.g. failed on startup), retry loading it
-    if not listings_cache:
-        load_listings()
-    return jsonify(listings_cache)
+    q = request.args.get("q", "")
+    exchange = request.args.get("exchange", "")
+    country = request.args.get("country", "")
+    sec_only = request.args.get("sec_only", "false").lower() in ("1", "true", "yes")
+    page = request.args.get("page", 1, type=int)
+    per_page = request.args.get("per_page", 50, type=int)
 
-@app.route('/api/status')
-def api_status():
-    reports_dir = "reports"
-    compiled_files = []
-    
-    if os.path.exists(reports_dir):
-        compiled_files = [f for f in os.listdir(reports_dir) if f.endswith("_2025.pdf")]
-        
-    zip_path = "nasdaq100_executive_summaries_2025.zip"
-    zip_exists = os.path.exists(zip_path)
-    zip_size_str = "N/A"
-    zip_modified_str = "N/A"
-    
-    if zip_exists:
-        size_bytes = os.path.getsize(zip_path)
-        # Format size bytes nicely
-        if size_bytes >= 1024 * 1024:
-            zip_size_str = f"{size_bytes / (1024 * 1024):.2f} MB"
-        else:
-            zip_size_str = f"{size_bytes / 1024:.2f} KB"
-            
-        mod_time = os.path.getmtime(zip_path)
-        zip_modified_str = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(mod_time))
-        
-    return jsonify({
-        "pipeline_status": pipeline_status,
-        "compiled_count": len(compiled_files),
-        "total_count": len(listings_cache) if listings_cache else 101,
-        "compiled_files": compiled_files,
-        "zip_exists": zip_exists,
-        "zip_size": zip_size_str,
-        "zip_modified": zip_modified_str
-    })
-
-@app.route('/api/generate', methods=['POST'])
-def api_generate():
-    global pipeline_status
-    if pipeline_status == "running":
-        return jsonify({"status": "error", "message": "Pipeline is already running."}), 400
-        
-    # Start generation thread
-    thread = threading.Thread(target=run_pipeline)
-    thread.daemon = True
-    thread.start()
-    
-    return jsonify({"status": "started", "message": "Pipeline started successfully."})
-
-@app.route('/api/stream-logs')
-def stream_logs():
-    def event_stream():
-        # Yield already generated logs from history
-        for log in log_history:
-            yield f"data: {log}\n\n"
-            
-        # Yield live logs from queue
-        while True:
-            try:
-                log = log_queue.get(timeout=20) # Keep-alive timeout
-                yield f"data: {log}\n\n"
-                if log == "__EOF__":
-                    break
-            except queue.Empty:
-                # Send empty keepalive comment to prevent socket timeout
-                yield ": keepalive\n\n"
-                
-    return Response(event_stream(), mimetype="text/event-stream")
-
-def resolve_ticker_item(query):
-    query_upper = query.upper().strip()
-    # 1. Try exact ticker match
-    for x in listings_cache:
-        if x["ticker"].upper() == query_upper:
-            return x
-    # 2. Try company name match
-    for x in listings_cache:
-        if query_upper in x["company"].upper():
-            return x
-    # 3. Fallback
-    return {
-        "ticker": query_upper,
-        "cleaned_ticker": query_upper.replace('.', '-'),
-        "company": query,
-        "sector": "Technology"
-    }
-
-@app.route('/api/ticker/<symbol>')
-def api_ticker_details(symbol):
-    item = resolve_ticker_item(symbol)
+    # Ensure CIK map is loaded if possible (non-fatal if network unavailable)
+    cik_lookup = None
     try:
-        import generate_reports
-        import metadata
-        raw_data = generate_reports.extract_financial_data(item["ticker"], item["cleaned_ticker"], item["company"], item["sector"])
-        qual_meta = metadata.get_metadata(item["ticker"], raw_data["company_name"], raw_data["sector"], raw_data["industry"])
-        return jsonify({
-            "ticker": item["ticker"],
-            "company_name": raw_data["company_name"],
-            "sector": raw_data["sector"],
-            "industry": raw_data["industry"],
-            "employees": raw_data["employees"],
-            "total_cash": raw_data["total_cash"],
-            "summary": qual_meta.get("summary", ""),
-            "years": raw_data["years"],
-            "metrics": raw_data["metrics"],
-            "risks_by_year": {str(y): metadata.get_metadata(item["ticker"], raw_data["company_name"], raw_data["sector"], raw_data["industry"], year=y).get("risks", []) for y in raw_data["years"]}
-        })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        SEC.get_cik_map()
+        cik_lookup = SEC.lookup_cik
+    except Exception:
+        cik_lookup = None
 
-@app.route('/api/ticker/<symbol>/pdf')
-def download_ticker_pdf(symbol):
-    item = resolve_ticker_item(symbol)
+    result = zacks_loader.search_zacks_universe(
+        query=q,
+        exchange=exchange,
+        country=country,
+        sec_only=sec_only,
+        cik_lookup=cik_lookup,
+        page=page,
+        per_page=per_page,
+    )
+    return jsonify(result)
+
+
+@app.route("/api/ticker/<path:symbol>")
+def api_ticker_detail(symbol: str):
+    ticker, rec = _resolve_zacks_record(symbol)
+    fast = request.args.get("fast", "0") == "1"
     try:
-        import generate_reports
-        import metadata
-        year = request.args.get('year')
-        raw_data = generate_reports.extract_financial_data(item["ticker"], item["cleaned_ticker"], item["company"], item["sector"])
-        qual_meta = metadata.get_metadata(item["ticker"], raw_data["company_name"], raw_data["sector"], raw_data["industry"], year=year)
-        
-        os.makedirs("reports", exist_ok=True)
-        latest_year = raw_data["years"][0] if raw_data.get("years") else "2025"
+        bundle = SEC.fetch_company_bundle(
+            ticker,
+            zacks_rec=rec,
+            include_insiders=True,
+            include_10k_risks=not fast,
+        )
+        return jsonify(bundle)
+    except Exception as exc:
+        abort(500, description=str(exc))
+
+
+@app.route("/api/ticker/<path:symbol>/excel")
+def download_ticker_excel(symbol: str):
+    ticker, rec = _resolve_zacks_record(symbol)
+    year = request.args.get("year")
+    fast = request.args.get("fast", "0") == "1"
+    try:
+        bundle = SEC.fetch_company_bundle(
+            ticker,
+            zacks_rec=rec,
+            include_insiders=True,
+            include_10k_risks=not fast,
+        )
+        excel_buf = generate_excel.generate_sec_excel_bytes(bundle, target_year=year)
+        history = bundle.get("financial_history", [])
+        latest_year = history[0]["year"] if history else "Latest"
         suffix = f"_{year}" if year else f"_{latest_year}"
-        pdf_filename = f"{item['ticker']}_Executive_Summary{suffix}.pdf"
-        pdf_path = os.path.join("reports", pdf_filename)
-        
-        generate_reports.generate_pdf(item["ticker"], raw_data, qual_meta, pdf_path, target_year=year)
-        
-        return send_from_directory('reports', pdf_filename, as_attachment=True)
-    except Exception as e:
-        abort(500, description=str(e))
+        safe_ticker = ticker.replace("/", "_").replace("\\", "_")
+        filename = f"{safe_ticker}_Financial_History{suffix}.xlsx"
 
-@app.route('/api/ticker/<symbol>/excel')
-def download_ticker_excel(symbol):
-    item = resolve_ticker_item(symbol)
+        return send_file(
+            excel_buf,
+            as_attachment=True,
+            download_name=filename,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    except Exception as exc:
+        abort(500, description=str(exc))
+
+
+@app.route("/api/settings/user-agent", methods=["POST"])
+def update_user_agent():
+    body = request.get_json(silent=True) or {}
+    ua = (body.get("user_agent") or "").strip()
+    if not ua or "@" not in ua:
+        return jsonify({"error": "Provide a valid SEC User-Agent like 'CompanyName email@domain.com'."}), 400
+    SEC.set_user_agent(ua)
+    return jsonify({"status": "ok", "user_agent": SEC.user_agent})
+
+
+@app.route("/api/upload-zacks", methods=["POST"])
+def upload_zacks():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "No file uploaded."}), 400
     try:
-        import generate_reports
-        import generate_excel
-        year = request.args.get('year')
-        raw_data = generate_reports.extract_financial_data(item["ticker"], item["cleaned_ticker"], item["company"], item["sector"])
-        
-        os.makedirs("reports", exist_ok=True)
-        latest_year = raw_data["years"][0] if raw_data.get("years") else "2025"
-        suffix = f"_{year}" if year else f"_{latest_year}"
-        excel_filename = f"{item['ticker']}_Financial_History{suffix}.xlsx"
-        excel_path = os.path.join("reports", excel_filename)
-        
-        generate_excel.generate_ticker_excel(item["ticker"], raw_data, excel_path, target_year=year)
-        
-        return send_from_directory('reports', excel_filename, as_attachment=True)
-    except Exception as e:
-        abort(500, description=str(e))
+        records = zacks_loader.load_zacks_from_bytes(file.filename, file.read())
+        facets = zacks_loader.get_facets()
+        return jsonify({"status": "ok", "loaded": len(records), "exchanges": facets["exchanges"]})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
 
-@app.route('/reports/<filename>')
-def serve_pdf(filename):
-    # Security check: ensure only pdf is requested and it has no path traversal
-    if ".." in filename or "/" in filename or "\\" in filename:
-        abort(400)
-    if not filename.endswith(".pdf"):
-        abort(400)
-    return send_from_directory('reports', filename, as_attachment=True)
 
-@app.route('/download-zip')
-def download_zip():
-    zip_path = "nasdaq100_executive_summaries_2025.zip"
-    if not os.path.exists(zip_path):
-        abort(404)
-    return send_from_directory('.', zip_path, as_attachment=True)
+@app.route("/api/cache/clear", methods=["POST"])
+def clear_cache():
+    SEC._bundle_cache.clear()
+    SEC._sub_cache.clear()
+    return jsonify({"status": "ok", "cache": SEC._bundle_cache.stats()})
 
-@app.route('/download-excel')
-def download_excel():
-    excel_path = "nasdaq100_financials_2025.xlsx"
-    if not os.path.exists(excel_path):
-        abort(404)
-    return send_from_directory('.', excel_path, as_attachment=True)
 
-if __name__ == '__main__':
-    # Force output flushing
-    sys.stdout.reconfigure(line_buffering=True)
-    sys.stderr.reconfigure(line_buffering=True)
-    
-    # Load listings once on startup
-    load_listings()
-    
-    print(f"==================================================")
-    print(f"STARTING CORE WEB SYSTEM DASHBOARD SERVER")
-    print(f"  * Local Access: http://127.0.0.1:{PORT}")
-    print(f"  * LAN Share Access: http://{LOCAL_IP}:{PORT}")
-    print(f"==================================================")
-    
-    # Listen on all interfaces to make it accessible to co-workers
-    app.run(host='0.0.0.0', port=PORT, debug=False)
+if __name__ == "__main__":
+    zacks_loader.load_zacks_universe()
+    port = int(os.environ.get("PORT", 7860))
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host="0.0.0.0", port=port, debug=debug, threaded=True)
