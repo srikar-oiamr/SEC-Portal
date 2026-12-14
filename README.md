@@ -8,9 +8,9 @@ app_port: 7860
 pinned: false
 ---
 
-# SEC EDGAR × Zacks CP Financial Portal
+# OIAMR — SEC EDGAR × Zacks CP Financial Portal
 
-Excel-only, on-demand SEC EDGAR financial & filing explorer across **8,733 Zacks CP tickers**, with zero local disk report caching — every Excel download streams directly to your browser in memory (`io.BytesIO`).
+**Option Insights Markets and Research** — Excel-only, on-demand SEC EDGAR financial & filing explorer across **8,733 Zacks CP tickers** (`US` default in UI), with zero local disk report caching. Every Excel download streams directly to your browser in memory (`io.BytesIO`).
 
 ## Features
 - **Zacks CP Universe (`data/zacks_cp.xlsx`)**: Fast paginated search and filtering across **8,733 tickers** (NASDAQ, NYSE, NYSE MKT, OTC; UI defaults to **US** while allowing any country filter), with optional in-memory `.xlsx` / `.csv` upload hot-swap.

@@ -14,7 +14,7 @@ from urllib3.util.retry import Retry
 
 DEFAULT_USER_AGENT = os.environ.get(
     "SEC_USER_AGENT",
-    "ZacksSecPortal research@secportal.org",
+    "OIAMR Option Insights Markets and Research research@oiamr.com",
 )
 
 SEC_TICKERS_EXCHANGE_URL = "https://www.sec.gov/files/company_tickers_exchange.json"

@@ -59,7 +59,8 @@ body {
 }
 
 .brand-badge {
-  width: 44px;
+  min-width: 56px;
+  padding: 0 10px;
   height: 44px;
   border-radius: 9px;
   background: var(--navy);
