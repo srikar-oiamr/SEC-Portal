@@ -95,7 +95,7 @@ async function loadInfo() {
         .join("");
 
     if (!state.countryInitialized) {
-      ccSel.value = countries.includes("US") ? "US" : "";
+      ccSel.value = "";
       state.countryInitialized = true;
     } else {
       ccSel.value = currentCc;
